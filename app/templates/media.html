@@ -564,7 +564,14 @@ async function updateWorkers() {
             const pct = data.total > 0 ? Math.round((data.completed / data.total) * 100) : 0;
             document.getElementById('batchProgressBar').style.width = pct + '%';
             document.getElementById('batchProgressBar').textContent = pct + '%';
-            document.getElementById('batchProgressText').textContent = `${data.completed} / ${data.total}`;
+            let progressText = `${data.completed} / ${data.total}`;
+            if (data.avg_speed) {
+                progressText += ` · ${data.avg_speed}x`;
+            }
+            if (data.eta_seconds) {
+                progressText += ` · ETA: ${formatETA(data.eta_seconds)}`;
+            }
+            document.getElementById('batchProgressText').textContent = progressText;
 
             // Show/hide controls
             document.getElementById('startBatchBtn').style.display = 'none';
@@ -618,6 +625,17 @@ function formatDuration(seconds) {
     const s = Math.floor(seconds % 60);
     if (h > 0) return `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
     return `${m}:${String(s).padStart(2,'0')}`;
+}
+
+function formatETA(seconds) {
+    if (!seconds || seconds <= 0) return '-';
+    seconds = Math.round(seconds);
+    const h = Math.floor(seconds / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    const s = seconds % 60;
+    if (h > 0) return `${h}h ${m}m`;
+    if (m > 0) return `${m}m ${s}s`;
+    return `${s}s`;
 }
 
 function getStatusClass(status) {

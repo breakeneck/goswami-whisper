@@ -405,9 +405,9 @@ def process_formatting_async(app, content_id, raw_text, provider, model, context
             def progress_stream_callback(text_chunk):
                 """Stream callback that also tracks progress."""
                 received_length[0] += len(text_chunk)
-                # Estimate progress: cap at 95% until done (LLM might still be generating)
+                # Estimate progress: cap at 99% until done (reserve 100% for completion)
                 if estimated_output_length > 0:
-                    progress = min(95.0, (received_length[0] / estimated_output_length) * 100)
+                    progress = min(99.0, (received_length[0] / estimated_output_length) * 100)
                 else:
                     progress = 0.0
 
@@ -870,6 +870,9 @@ batch_format_lock = threading.Lock()
 batch_work_queue = None  # Module-level queue for worker threads
 batch_format_vllm_url = ''
 batch_format_model = ''
+batch_format_total_media_duration = 0.0  # Sum of media durations for all pending items
+batch_format_completed_media_duration = 0.0  # Sum of media durations for completed items
+batch_format_completed_elapsed = 0.0  # Sum of wall-clock durations for completed items
 
 
 @api_bp.route('/batch/media', methods=['GET'])
@@ -928,15 +931,35 @@ def list_goswami_media():
         return jsonify({'error': str(e)}), 500
 
 
+# Track batch start time for wall-clock-based ETA
+batch_format_start_time = None
+
+
 @api_bp.route('/batch/workers', methods=['GET'])
 def get_batch_workers():
-    """Get current worker states and batch progress."""
+    """Get current worker states and batch progress with speed and ETA."""
     with batch_format_lock:
+        avg_speed = None
+        eta_seconds = None
+        if batch_format_completed_media_duration > 0 and batch_format_start_time:
+            # Use wall-clock time for overall throughput (accounts for parallelism)
+            wall_elapsed = time.time() - batch_format_start_time
+            if wall_elapsed > 0:
+                # Overall speed: how many media-seconds processed per wall-clock second
+                avg_speed = batch_format_completed_media_duration / wall_elapsed
+                remaining_media_duration = batch_format_total_media_duration - batch_format_completed_media_duration
+                if avg_speed > 0 and remaining_media_duration > 0:
+                    eta_seconds = remaining_media_duration / avg_speed
+
         return jsonify({
             'running': batch_format_running,
             'workers': batch_format_workers[:],
             'total': batch_format_total,
-            'completed': batch_format_completed
+            'completed': batch_format_completed,
+            'avg_speed': round(avg_speed, 1) if avg_speed else None,
+            'eta_seconds': round(eta_seconds, 0) if eta_seconds else None,
+            'total_media_duration': round(batch_format_total_media_duration, 1),
+            'completed_media_duration': round(batch_format_completed_media_duration, 1)
         })
 
 
@@ -946,6 +969,8 @@ def start_batch_format():
     global batch_format_running, batch_format_total, batch_format_completed, batch_format_workers
     data = request.get_json() or {}
     num_workers = data.get('workers', 1)
+
+    global batch_format_total_media_duration, batch_format_completed_media_duration, batch_format_completed_elapsed, batch_format_start_time
 
     with batch_format_lock:
         if batch_format_running:
@@ -971,7 +996,23 @@ def start_batch_format():
         if not pending:
             return jsonify({'message': 'No media needs formatting', 'count': 0})
 
+        # Calculate total media duration for ETA estimation
+        total_dur = 0.0
+        for item in pending:
+            d = item.get('duration')
+            if d is not None:
+                if hasattr(d, 'total_seconds'):
+                    d = d.total_seconds()
+                try:
+                    total_dur += float(d)
+                except (TypeError, ValueError):
+                    pass
+        batch_format_total_media_duration = total_dur
+        batch_format_completed_media_duration = 0.0
+        batch_format_completed_elapsed = 0.0
+
         batch_format_running = True
+        batch_format_start_time = time.time()
         batch_format_total = len(pending)
         batch_format_completed = 0
         batch_format_workers = [
@@ -1035,7 +1076,7 @@ def start_batch_format():
                 def batch_stream_callback(text_chunk):
                     received_length[0] += len(text_chunk)
                     if input_length > 0:
-                        progress = min(95.0, (received_length[0] / input_length) * 100)
+                        progress = min(99.0, (received_length[0] / input_length) * 100)
                     else:
                         progress = 0.0
                     # Update worker progress (throttle to every 2%)
@@ -1056,6 +1097,7 @@ def start_batch_format():
                     GoswamiDBService.update_transcribe_status(media_id, 'finished_formatting')
 
                     with batch_format_lock:
+                        global batch_format_completed_media_duration, batch_format_completed_elapsed
                         for w in batch_format_workers:
                             if w['id'] == worker_id:
                                 w['status'] = 'idle'
@@ -1068,6 +1110,10 @@ def start_batch_format():
                                 w['progress'] = 100
                                 w['media_duration'] = None
                                 batch_format_completed += 1
+                                # Track for ETA: accumulate media duration and elapsed time
+                                if media_duration and media_duration > 0:
+                                    batch_format_completed_media_duration += media_duration
+                                    batch_format_completed_elapsed += duration
                                 break
 
                 except Exception as e:
@@ -1085,6 +1131,10 @@ def start_batch_format():
                                 w['progress'] = None
                                 w['media_duration'] = None
                                 batch_format_completed += 1
+                                # Still track for ETA even on error
+                                if media_duration and media_duration > 0:
+                                    batch_format_completed_media_duration += media_duration
+                                    batch_format_completed_elapsed += duration
                                 break
                     try:
                         GoswamiDBService.update_transcribe_status(media_id, None)
@@ -1204,7 +1254,7 @@ def add_batch_worker():
                 def new_batch_stream_callback(text_chunk):
                     received_length[0] += len(text_chunk)
                     if input_length > 0:
-                        progress = min(95.0, (received_length[0] / input_length) * 100)
+                        progress = min(99.0, (received_length[0] / input_length) * 100)
                     else:
                         progress = 0.0
                     if progress - last_progress_update[0] >= 2.0:
@@ -1224,6 +1274,7 @@ def add_batch_worker():
                     GoswamiDBService.update_transcribe_status(media_id, 'finished_formatting')
 
                     with batch_format_lock:
+                        global batch_format_completed_media_duration, batch_format_completed_elapsed
                         for w in batch_format_workers:
                             if w['id'] == worker_id:
                                 w['status'] = 'idle'
@@ -1236,6 +1287,9 @@ def add_batch_worker():
                                 w['progress'] = 100
                                 w['media_duration'] = None
                                 batch_format_completed += 1
+                                if media_duration and media_duration > 0:
+                                    batch_format_completed_media_duration += media_duration
+                                    batch_format_completed_elapsed += duration
                                 break
 
                 except Exception as e:
@@ -1253,6 +1307,9 @@ def add_batch_worker():
                                 w['progress'] = None
                                 w['media_duration'] = None
                                 batch_format_completed += 1
+                                if media_duration and media_duration > 0:
+                                    batch_format_completed_media_duration += media_duration
+                                    batch_format_completed_elapsed += duration
                                 break
                     try:
                         GoswamiDBService.update_transcribe_status(media_id, None)
