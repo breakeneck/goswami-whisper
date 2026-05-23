@@ -1,385 +1,1035 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Goswami Whisper{% endblock %}</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
-    <style>
-        :root {
-            --primary-color: #8B4513;
-            --secondary-color: #D2691E;
-            --bg-color: #FFF8DC;
-        }
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>{% block title %}Goswami Whisper{% endblock %}</title>
+        <link
+            href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"
+            rel="stylesheet"
+        />
+        <link
+            href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css"
+            rel="stylesheet"
+        />
+        <style>
+            :root {
+                --primary-color: #8b4513;
+                --secondary-color: #d2691e;
+                --bg-color: #fff8dc;
+            }
 
-        body {
-            background-color: var(--bg-color);
-            min-height: 100vh;
-        }
+            body {
+                background-color: var(--bg-color);
+                min-height: 100vh;
+            }
 
-        .navbar {
-            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
-        }
+            .navbar {
+                background: linear-gradient(
+                    135deg,
+                    var(--primary-color),
+                    var(--secondary-color)
+                );
+            }
 
-        .navbar-brand {
-            font-weight: bold;
-            color: white !important;
-        }
+            .navbar-brand {
+                font-weight: bold;
+                color: white !important;
+            }
 
-        .search-container {
-            max-width: 600px;
-        }
+            .search-container {
+                max-width: 600px;
+            }
 
-        .card {
-            border: none;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-            border-radius: 10px;
-        }
+            .card {
+                border: none;
+                box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+                border-radius: 10px;
+            }
 
-        .card-header {
-            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
-            color: white;
-            border-radius: 10px 10px 0 0 !important;
-        }
+            .card-header {
+                background: linear-gradient(
+                    135deg,
+                    var(--primary-color),
+                    var(--secondary-color)
+                );
+                color: white;
+                border-radius: 10px 10px 0 0 !important;
+            }
 
-        .btn-primary {
-            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
-            border: none;
-        }
+            .btn-primary {
+                background: linear-gradient(
+                    135deg,
+                    var(--primary-color),
+                    var(--secondary-color)
+                );
+                border: none;
+            }
 
-        .btn-primary:hover {
-            background: linear-gradient(135deg, var(--secondary-color), var(--primary-color));
-        }
+            .btn-primary:hover {
+                background: linear-gradient(
+                    135deg,
+                    var(--secondary-color),
+                    var(--primary-color)
+                );
+            }
 
-        .transcription-card {
-            transition: transform 0.2s;
-        }
+            .transcription-card {
+                transition: transform 0.2s;
+            }
 
-        .transcription-card:hover {
-            transform: translateY(-3px);
-        }
+            .transcription-card:hover {
+                transform: translateY(-3px);
+            }
 
-        .status-badge {
-            font-size: 0.8rem;
-        }
+            .status-badge {
+                font-size: 0.8rem;
+            }
 
-        .text-preview {
-            max-height: 100px;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
+            .text-preview {
+                max-height: 100px;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
 
-        .score-badge {
-            background-color: #28a745;
-            color: white;
-        }
+            .score-badge {
+                background-color: #28a745;
+                color: white;
+            }
 
-        .loading-overlay {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(255,255,255,0.9);
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            z-index: 9999;
-            display: none;
-        }
+            .loading-overlay {
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(255, 255, 255, 0.9);
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                z-index: 9999;
+                display: none;
+            }
 
-        .loading-overlay.active {
-            display: flex;
-        }
+            .loading-overlay.active {
+                display: flex;
+            }
 
-        .loading-content {
-            text-align: center;
-        }
+            .loading-content {
+                text-align: center;
+            }
 
-        .loading-spinner {
-            width: 60px;
-            height: 60px;
-            border: 5px solid #f3f3f3;
-            border-top: 5px solid var(--primary-color);
-            border-radius: 50%;
-            animation: spin 1s linear infinite;
-        }
+            .loading-spinner {
+                width: 60px;
+                height: 60px;
+                border: 5px solid #f3f3f3;
+                border-top: 5px solid var(--primary-color);
+                border-radius: 50%;
+                animation: spin 1s linear infinite;
+            }
 
-        @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-        }
-    </style>
-    {% block extra_css %}{% endblock %}
-</head>
-<body>
-    <!-- Navigation with Search -->
-    <nav class="navbar navbar-expand-lg navbar-dark mb-4">
+            @keyframes spin {
+                0% {
+                    transform: rotate(0deg);
+                }
+                100% {
+                    transform: rotate(360deg);
+                }
+            }
+        </style>
+        {% block extra_css %}{% endblock %}
+    </head>
+    <body>
+        <!-- Navigation with Search -->
+        <nav class="navbar navbar-expand-lg navbar-dark mb-4">
+            <div class="container">
+                <a class="navbar-brand" href="{{ url_for('main.index') }}">
+                    <i class="bi bi-mic-fill me-2"></i>Goswami Whisper
+                </a>
+                <button
+                    class="navbar-toggler"
+                    type="button"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#navbarNav"
+                >
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="collapse navbar-collapse" id="navbarNav">
+                    <ul class="navbar-nav me-auto">
+                        <li class="nav-item">
+                            <a
+                                class="nav-link"
+                                href="{{ url_for('main.media') }}"
+                            >
+                                <i class="bi bi-database me-1"></i>Media
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a
+                                class="nav-link"
+                                href="#"
+                                data-bs-toggle="modal"
+                                data-bs-target="#settingsModal"
+                            >
+                                <i class="bi bi-gear me-1"></i>Settings
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Flash Messages -->
         <div class="container">
-            <a class="navbar-brand" href="{{ url_for('main.index') }}">
-                <i class="bi bi-mic-fill me-2"></i>Goswami Whisper
-            </a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav me-auto">
-                    <li class="nav-item">
-                        <a class="nav-link" href="{{ url_for('main.media') }}">
-                            <i class="bi bi-database me-1"></i>Media
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="#" data-bs-toggle="modal" data-bs-target="#settingsModal">
-                            <i class="bi bi-gear me-1"></i>Settings
-                        </a>
-                    </li>
-                </ul>
+            {% with messages = get_flashed_messages(with_categories=true) %} {%
+            if messages %} {% for category, message in messages %}
+            <div
+                class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show"
+                role="alert"
+            >
+                {{ message }}
+                <button
+                    type="button"
+                    class="btn-close"
+                    data-bs-dismiss="alert"
+                    aria-label="Close"
+                ></button>
+            </div>
+            {% endfor %} {% endif %} {% endwith %}
+        </div>
+
+        <!-- Main Content -->
+        <main class="container mb-5">{% block content %}{% endblock %}</main>
+
+        <!-- Loading Overlay -->
+        <div class="loading-overlay" id="loadingOverlay">
+            <div class="loading-content">
+                <div class="loading-spinner mx-auto mb-3"></div>
+                <h4 id="loadingText">Processing...</h4>
+                <p class="text-muted" id="loadingSubtext">
+                    This may take a few minutes
+                </p>
             </div>
         </div>
-    </nav>
 
-    <!-- Flash Messages -->
-    <div class="container">
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                {% for category, message in messages %}
-                    <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show" role="alert">
-                        {{ message }}
-                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        <!-- Settings Modal -->
+        <div class="modal fade" id="settingsModal" tabindex="-1">
+            <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">
+                            <i class="bi bi-gear me-2"></i>Settings
+                        </h5>
+                        <button
+                            type="button"
+                            class="btn-close"
+                            data-bs-dismiss="modal"
+                        ></button>
                     </div>
-                {% endfor %}
-            {% endif %}
-        {% endwith %}
-    </div>
+                    <div class="modal-body">
+                        <!-- Tab Navigation -->
+                        <ul
+                            class="nav nav-tabs mb-3"
+                            id="settingsTabs"
+                            role="tablist"
+                        >
+                            <li class="nav-item" role="presentation">
+                                <button
+                                    class="nav-link active"
+                                    id="systemPromptTab"
+                                    data-bs-toggle="tab"
+                                    data-bs-target="#systemPromptPane"
+                                    type="button"
+                                    role="tab"
+                                >
+                                    <i class="bi bi-chat-square-text me-1"></i
+                                    >System Prompt
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button
+                                    class="nav-link"
+                                    id="formatModelsTab"
+                                    data-bs-toggle="tab"
+                                    data-bs-target="#formatModelsPane"
+                                    type="button"
+                                    role="tab"
+                                >
+                                    <i class="bi bi-hdd-stack me-1"></i>Format
+                                    Models
+                                </button>
+                            </li>
+                        </ul>
 
-    <!-- Main Content -->
-    <main class="container mb-5">
-        {% block content %}{% endblock %}
-    </main>
+                        <!-- Tab Content -->
+                        <div class="tab-content" id="settingsTabContent">
+                            <!-- System Prompt Tab -->
+                            <div
+                                class="tab-pane fade show active"
+                                id="systemPromptPane"
+                                role="tabpanel"
+                            >
+                                <div class="mb-3">
+                                    <label class="form-label fw-bold">
+                                        <i
+                                            class="bi bi-chat-square-text me-1"
+                                        ></i
+                                        >System Prompt for Formatting
+                                    </label>
+                                    <p class="text-muted small">
+                                        This prompt is used when formatting
+                                        transcriptions with LLM. Leave empty to
+                                        use the default prompt.
+                                    </p>
+                                    <textarea
+                                        class="form-control"
+                                        id="systemPromptInput"
+                                        rows="12"
+                                        style="
+                                            font-family: monospace;
+                                            font-size: 0.85rem;
+                                        "
+                                    ></textarea>
+                                    <div
+                                        class="form-text"
+                                        id="promptStatus"
+                                    ></div>
+                                </div>
+                                <!-- Prompt History Section -->
+                                <div class="mb-3">
+                                    <button
+                                        class="btn btn-outline-secondary btn-sm"
+                                        type="button"
+                                        data-bs-toggle="collapse"
+                                        data-bs-target="#promptHistoryCollapse"
+                                    >
+                                        <i class="bi bi-clock-history me-1"></i
+                                        >Prompt History
+                                    </button>
+                                    <div
+                                        class="collapse mt-2"
+                                        id="promptHistoryCollapse"
+                                    >
+                                        <div class="card card-body">
+                                            <div
+                                                id="promptHistoryList"
+                                                class="list-group"
+                                                style="
+                                                    max-height: 200px;
+                                                    overflow-y: auto;
+                                                "
+                                            >
+                                                <p
+                                                    class="text-muted small mb-0"
+                                                >
+                                                    Loading history...
+                                                </p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
 
-    <!-- Loading Overlay -->
-    <div class="loading-overlay" id="loadingOverlay">
-        <div class="loading-content">
-            <div class="loading-spinner mx-auto mb-3"></div>
-            <h4 id="loadingText">Processing...</h4>
-            <p class="text-muted" id="loadingSubtext">This may take a few minutes</p>
-        </div>
-    </div>
+                            <!-- Format Models Tab -->
+                            <div
+                                class="tab-pane fade"
+                                id="formatModelsPane"
+                                role="tabpanel"
+                            >
+                                <div
+                                    class="d-flex justify-content-between align-items-center mb-3"
+                                >
+                                    <h6 class="mb-0 fw-bold">
+                                        <i class="bi bi-hdd-stack me-1"></i
+                                        >Format Models
+                                    </h6>
+                                    <button
+                                        type="button"
+                                        class="btn btn-sm btn-primary"
+                                        id="addModelBtn"
+                                        onclick="showModelForm()"
+                                    >
+                                        <i class="bi bi-plus-lg me-1"></i>Add
+                                        Model
+                                    </button>
+                                </div>
 
-    <!-- Settings Modal -->
-    <div class="modal fade" id="settingsModal" tabindex="-1">
-        <div class="modal-dialog modal-lg">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title"><i class="bi bi-gear me-2"></i>Settings</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <div class="mb-3">
-                        <label class="form-label fw-bold">
-                            <i class="bi bi-chat-square-text me-1"></i>System Prompt for Formatting
-                        </label>
-                        <p class="text-muted small">
-                            This prompt is used when formatting transcriptions with LLM.
-                            Leave empty to use the default prompt.
-                        </p>
-                        <textarea class="form-control" id="systemPromptInput" rows="12"
-                                  style="font-family: monospace; font-size: 0.85rem;"></textarea>
-                        <div class="form-text" id="promptStatus"></div>
-                    </div>
-                    <!-- Prompt History Section -->
-                    <div class="mb-3">
-                        <button class="btn btn-outline-secondary btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#promptHistoryCollapse">
-                            <i class="bi bi-clock-history me-1"></i>Prompt History
-                        </button>
-                        <div class="collapse mt-2" id="promptHistoryCollapse">
-                            <div class="card card-body">
-                                <div id="promptHistoryList" class="list-group" style="max-height: 200px; overflow-y: auto;">
-                                    <p class="text-muted small mb-0">Loading history...</p>
+                                <!-- Add/Edit Model Form (inline, hidden by default) -->
+                                <div
+                                    class="card mb-3"
+                                    id="modelFormCard"
+                                    style="display: none"
+                                >
+                                    <div class="card-body">
+                                        <h6
+                                            class="card-title fw-bold"
+                                            id="modelFormTitle"
+                                        >
+                                            Add New Model
+                                        </h6>
+                                        <form id="modelForm">
+                                            <input
+                                                type="hidden"
+                                                id="modelFormId"
+                                            />
+                                            <div class="row g-2">
+                                                <div class="col-md-4">
+                                                    <label
+                                                        class="form-label small"
+                                                        >Alias
+                                                        <span
+                                                            class="text-danger"
+                                                            >*</span
+                                                        ></label
+                                                    >
+                                                    <input
+                                                        type="text"
+                                                        class="form-control form-control-sm"
+                                                        id="modelFormAlias"
+                                                        placeholder="e.g. vLLM Qwen 27B"
+                                                        required
+                                                    />
+                                                </div>
+                                                <div class="col-md-4">
+                                                    <label
+                                                        class="form-label small"
+                                                        >Provider
+                                                        <span
+                                                            class="text-danger"
+                                                            >*</span
+                                                        ></label
+                                                    >
+                                                    <select
+                                                        class="form-select form-select-sm"
+                                                        id="modelFormProvider"
+                                                        required
+                                                        onchange="
+                                                            toggleModelFormFields()
+                                                        "
+                                                    >
+                                                        <option value="">
+                                                            Select provider...
+                                                        </option>
+                                                        <option
+                                                            value="openai-compatible"
+                                                        >
+                                                            OpenAI Compatible
+                                                            (vLLM, LM Studio,
+                                                            Ollama, etc.)
+                                                        </option>
+                                                        <option value="openai">
+                                                            OpenAI
+                                                        </option>
+                                                        <option
+                                                            value="anthropic"
+                                                        >
+                                                            Anthropic (Claude)
+                                                        </option>
+                                                        <option value="gemini">
+                                                            Google Gemini
+                                                        </option>
+                                                        <option value="xai">
+                                                            xAI (Grok)
+                                                        </option>
+                                                        <option value="zhipu">
+                                                            Zhipu AI (智谱)
+                                                        </option>
+                                                    </select>
+                                                </div>
+                                                <div class="col-md-4">
+                                                    <label
+                                                        class="form-label small"
+                                                        >Model Name
+                                                        <span
+                                                            class="text-danger"
+                                                            >*</span
+                                                        ></label
+                                                    >
+                                                    <input
+                                                        type="text"
+                                                        class="form-control form-control-sm"
+                                                        id="modelFormName"
+                                                        placeholder="e.g. qwen2.5-72b-instruct"
+                                                        required
+                                                    />
+                                                </div>
+                                            </div>
+                                            <div class="row g-2 mt-1">
+                                                <div
+                                                    class="col-md-4"
+                                                    id="modelFormBaseUrlGroup"
+                                                >
+                                                    <label
+                                                        class="form-label small"
+                                                        >Base URL
+                                                        <span
+                                                            class="text-danger"
+                                                            >*</span
+                                                        ></label
+                                                    >
+                                                    <input
+                                                        type="text"
+                                                        class="form-control form-control-sm"
+                                                        id="modelFormBaseUrl"
+                                                        placeholder="http://localhost:8000/v1"
+                                                    />
+                                                </div>
+                                                <div
+                                                    class="col-md-4"
+                                                    id="modelFormApiKeyGroup"
+                                                    style="display: none"
+                                                >
+                                                    <label
+                                                        class="form-label small"
+                                                        >API Key
+                                                        <span
+                                                            class="text-danger"
+                                                            >*</span
+                                                        ></label
+                                                    >
+                                                    <input
+                                                        type="text"
+                                                        class="form-control form-control-sm"
+                                                        id="modelFormApiKey"
+                                                        placeholder="sk-..."
+                                                    />
+                                                </div>
+                                                <div class="col-md-4">
+                                                    <label
+                                                        class="form-label small"
+                                                        >Context Length</label
+                                                    >
+                                                    <input
+                                                        type="number"
+                                                        class="form-control form-control-sm"
+                                                        id="modelFormContextLength"
+                                                        placeholder="e.g. 8192"
+                                                    />
+                                                </div>
+                                            </div>
+                                            <div class="mt-3">
+                                                <button
+                                                    type="submit"
+                                                    class="btn btn-sm btn-primary"
+                                                >
+                                                    <i
+                                                        class="bi bi-check-lg me-1"
+                                                    ></i
+                                                    >Save
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    class="btn btn-sm btn-secondary"
+                                                    onclick="hideModelForm()"
+                                                >
+                                                    Cancel
+                                                </button>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
+
+                                <!-- Models Table -->
+                                <div class="table-responsive">
+                                    <table
+                                        class="table table-sm table-hover align-middle"
+                                        id="formatModelsTable"
+                                    >
+                                        <thead>
+                                            <tr>
+                                                <th style="width: 20%">
+                                                    Alias
+                                                </th>
+                                                <th style="width: 15%">
+                                                    Provider
+                                                </th>
+                                                <th style="width: 18%">Name</th>
+                                                <th style="width: 22%">
+                                                    Base URL
+                                                </th>
+                                                <th style="width: 10%">
+                                                    Enabled
+                                                </th>
+                                                <th style="width: 15%">
+                                                    Actions
+                                                </th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="formatModelsBody">
+                                            <tr>
+                                                <td
+                                                    colspan="6"
+                                                    class="text-center text-muted"
+                                                >
+                                                    Loading...
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
                                 </div>
                             </div>
                         </div>
                     </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary" id="resetPromptBtn">
-                        <i class="bi bi-arrow-counterclockwise me-1"></i>Reset to Default
-                    </button>
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="button" class="btn btn-primary" id="savePromptBtn">
-                        <i class="bi bi-check-lg me-1"></i>Save
-                    </button>
+                    <div class="modal-footer">
+                        <button
+                            type="button"
+                            class="btn btn-outline-secondary"
+                            id="resetPromptBtn"
+                        >
+                            <i class="bi bi-arrow-counterclockwise me-1"></i
+                            >Reset to Default
+                        </button>
+                        <button
+                            type="button"
+                            class="btn btn-secondary"
+                            data-bs-dismiss="modal"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="button"
+                            class="btn btn-primary"
+                            id="savePromptBtn"
+                        >
+                            <i class="bi bi-check-lg me-1"></i>Save Prompt
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
-    </div>
 
-    <!-- Footer -->
-    <footer class="bg-dark text-light py-3 mt-auto">
-        <div class="container text-center">
-            <small>Goswami Whisper - Transcription & Search for Vedic Lectures</small>
-        </div>
-    </footer>
+        <!-- Footer -->
+        <footer class="bg-dark text-light py-3 mt-auto">
+            <div class="container text-center">
+                <small
+                    >Goswami Whisper - Transcription & Search for Vedic
+                    Lectures</small
+                >
+            </div>
+        </footer>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-        function showLoading(text, subtext) {
-            document.getElementById('loadingText').textContent = text || 'Processing...';
-            document.getElementById('loadingSubtext').textContent = subtext || 'This may take a few minutes';
-            document.getElementById('loadingOverlay').classList.add('active');
-        }
-
-        function hideLoading() {
-            document.getElementById('loadingOverlay').classList.remove('active');
-        }
-
-        // Settings Modal functionality
-        let defaultPrompt = '';
-
-        document.getElementById('settingsModal')?.addEventListener('show.bs.modal', async function() {
-            try {
-                const response = await fetch('/api/settings/prompt');
-                const data = await response.json();
-                defaultPrompt = data.default_prompt;
-                const textarea = document.getElementById('systemPromptInput');
-                const status = document.getElementById('promptStatus');
-
-                if (data.is_custom) {
-                    textarea.value = data.custom_prompt;
-                    status.textContent = 'Using custom prompt';
-                    status.className = 'form-text text-success';
-                } else {
-                    textarea.value = data.default_prompt;
-                    status.textContent = 'Using default prompt';
-                    status.className = 'form-text text-muted';
-                }
-
-                // Load prompt history
-                await loadPromptHistory();
-            } catch (error) {
-                console.error('Failed to load prompt:', error);
+        <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+        <script>
+            function showLoading(text, subtext) {
+                document.getElementById("loadingText").textContent =
+                    text || "Processing...";
+                document.getElementById("loadingSubtext").textContent =
+                    subtext || "This may take a few minutes";
+                document
+                    .getElementById("loadingOverlay")
+                    .classList.add("active");
             }
-        });
 
-        async function loadPromptHistory() {
-            const historyList = document.getElementById('promptHistoryList');
-            try {
-                const response = await fetch('/api/settings/prompt/history');
-                const data = await response.json();
-                const history = data.history || [];
+            function hideLoading() {
+                document
+                    .getElementById("loadingOverlay")
+                    .classList.remove("active");
+            }
 
-                if (history.length === 0) {
-                    historyList.innerHTML = '<p class="text-muted small mb-0">No history yet</p>';
-                    return;
-                }
+            // Settings Modal functionality
+            let defaultPrompt = "";
 
-                historyList.innerHTML = history.map((item, index) => `
+            document
+                .getElementById("settingsModal")
+                ?.addEventListener("show.bs.modal", async function () {
+                    try {
+                        const response = await fetch("/api/settings/prompt");
+                        const data = await response.json();
+                        defaultPrompt = data.default_prompt;
+                        const textarea =
+                            document.getElementById("systemPromptInput");
+                        const status = document.getElementById("promptStatus");
+
+                        if (data.is_custom) {
+                            textarea.value = data.custom_prompt;
+                            status.textContent = "Using custom prompt";
+                            status.className = "form-text text-success";
+                        } else {
+                            textarea.value = data.default_prompt;
+                            status.textContent = "Using default prompt";
+                            status.className = "form-text text-muted";
+                        }
+
+                        // Load prompt history
+                        await loadPromptHistory();
+                    } catch (error) {
+                        console.error("Failed to load prompt:", error);
+                    }
+                });
+
+            async function loadPromptHistory() {
+                const historyList =
+                    document.getElementById("promptHistoryList");
+                try {
+                    const response = await fetch(
+                        "/api/settings/prompt/history",
+                    );
+                    const data = await response.json();
+                    const history = data.history || [];
+
+                    if (history.length === 0) {
+                        historyList.innerHTML =
+                            '<p class="text-muted small mb-0">No history yet</p>';
+                        return;
+                    }
+
+                    historyList.innerHTML = history
+                        .map(
+                            (item, index) => `
                     <div class="list-group-item list-group-item-action d-flex justify-content-between align-items-center" style="cursor: pointer;" onclick="selectFromHistory(${index})">
                         <div>
-                            <div class="fw-medium">${item.name || 'Prompt ' + (index + 1)}</div>
+                            <div class="fw-medium">${item.name || "Prompt " + (index + 1)}</div>
                             <small class="text-muted">${new Date(item.timestamp).toLocaleString()}</small>
                         </div>
                         <button class="btn btn-sm btn-outline-danger" onclick="event.stopPropagation(); deleteFromHistory(${index})">
                             <i class="bi bi-trash"></i>
                         </button>
                     </div>
-                `).join('');
-            } catch (error) {
-                console.error('Failed to load history:', error);
-                historyList.innerHTML = '<p class="text-danger small mb-0">Failed to load history</p>';
-            }
-        }
-
-        async function selectFromHistory(index) {
-            try {
-                const response = await fetch(`/api/settings/prompt/history/${index}`, {
-                    method: 'POST'
-                });
-                const data = await response.json();
-
-                if (data.success) {
-                    document.getElementById('systemPromptInput').value = data.prompt;
-                    const status = document.getElementById('promptStatus');
-                    status.textContent = 'Loaded from history';
-                    status.className = 'form-text text-success';
-                    // Reload history
-                    await loadPromptHistory();
+                `,
+                        )
+                        .join("");
+                } catch (error) {
+                    console.error("Failed to load history:", error);
+                    historyList.innerHTML =
+                        '<p class="text-danger small mb-0">Failed to load history</p>';
                 }
-            } catch (error) {
-                alert('Failed to load prompt from history: ' + error);
             }
-        }
 
-        async function deleteFromHistory(index) {
-            if (!confirm('Delete this prompt from history?')) return;
+            async function selectFromHistory(index) {
+                try {
+                    const response = await fetch(
+                        `/api/settings/prompt/history/${index}`,
+                        {
+                            method: "POST",
+                        },
+                    );
+                    const data = await response.json();
 
-            try {
-                const response = await fetch(`/api/settings/prompt/history/${index}`, {
-                    method: 'DELETE'
-                });
-                const data = await response.json();
-
-                if (data.success) {
-                    await loadPromptHistory();
+                    if (data.success) {
+                        document.getElementById("systemPromptInput").value =
+                            data.prompt;
+                        const status = document.getElementById("promptStatus");
+                        status.textContent = "Loaded from history";
+                        status.className = "form-text text-success";
+                        // Reload history
+                        await loadPromptHistory();
+                    }
+                } catch (error) {
+                    alert("Failed to load prompt from history: " + error);
                 }
-            } catch (error) {
-                alert('Failed to delete prompt: ' + error);
-            }
-        }
-
-        document.getElementById('savePromptBtn')?.addEventListener('click', async function() {
-            const prompt = document.getElementById('systemPromptInput').value.trim();
-            if (!prompt) {
-                alert('Prompt cannot be empty');
-                return;
             }
 
-            try {
-                const response = await fetch('/api/settings/prompt', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ prompt: prompt })
+            async function deleteFromHistory(index) {
+                if (!confirm("Delete this prompt from history?")) return;
+
+                try {
+                    const response = await fetch(
+                        `/api/settings/prompt/history/${index}`,
+                        {
+                            method: "DELETE",
+                        },
+                    );
+                    const data = await response.json();
+
+                    if (data.success) {
+                        await loadPromptHistory();
+                    }
+                } catch (error) {
+                    alert("Failed to delete prompt: " + error);
+                }
+            }
+
+            document
+                .getElementById("savePromptBtn")
+                ?.addEventListener("click", async function () {
+                    const prompt = document
+                        .getElementById("systemPromptInput")
+                        .value.trim();
+                    if (!prompt) {
+                        alert("Prompt cannot be empty");
+                        return;
+                    }
+
+                    try {
+                        const response = await fetch("/api/settings/prompt", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ prompt: prompt }),
+                        });
+                        const data = await response.json();
+
+                        if (data.success) {
+                            const status =
+                                document.getElementById("promptStatus");
+                            status.textContent = "Prompt saved successfully!";
+                            status.className = "form-text text-success";
+                            // Reload history after saving
+                            await loadPromptHistory();
+                            setTimeout(() => {
+                                bootstrap.Modal.getInstance(
+                                    document.getElementById("settingsModal"),
+                                ).hide();
+                            }, 1000);
+                        } else {
+                            alert("Error: " + data.error);
+                        }
+                    } catch (error) {
+                        alert("Failed to save prompt: " + error);
+                    }
                 });
-                const data = await response.json();
 
-                if (data.success) {
-                    const status = document.getElementById('promptStatus');
-                    status.textContent = 'Prompt saved successfully!';
-                    status.className = 'form-text text-success';
-                    // Reload history after saving
-                    await loadPromptHistory();
-                    setTimeout(() => {
-                        bootstrap.Modal.getInstance(document.getElementById('settingsModal')).hide();
-                    }, 1000);
+            document
+                .getElementById("resetPromptBtn")
+                ?.addEventListener("click", async function () {
+                    if (!confirm("Reset to default prompt?")) return;
+
+                    try {
+                        const response = await fetch("/api/settings/prompt", {
+                            method: "DELETE",
+                        });
+                        const data = await response.json();
+
+                        if (data.success) {
+                            document.getElementById("systemPromptInput").value =
+                                defaultPrompt;
+                            const status =
+                                document.getElementById("promptStatus");
+                            status.textContent = "Reset to default prompt";
+                            status.className = "form-text text-muted";
+                        }
+                    } catch (error) {
+                        alert("Failed to reset prompt: " + error);
+                    }
+                });
+
+            // --- Format Models Management ---
+            let allFormatModels = [];
+
+            // When the Format Models tab is shown, load the data
+            document
+                .getElementById("formatModelsTab")
+                ?.addEventListener("shown.bs.tab", async function () {
+                    await loadFormatModels();
+                });
+
+            async function loadFormatModels() {
+                const tbody = document.getElementById("formatModelsBody");
+                tbody.innerHTML =
+                    '<tr><td colspan="6" class="text-center text-muted">Loading...</td></tr>';
+                try {
+                    const resp = await fetch("/api/config/format_models/all");
+                    allFormatModels = await resp.json();
+                    renderFormatModelsTable(allFormatModels);
+                } catch (e) {
+                    console.error("Failed to load format models:", e);
+                    tbody.innerHTML =
+                        '<tr><td colspan="6" class="text-center text-danger">Failed to load</td></tr>';
+                }
+            }
+
+            function renderFormatModelsTable(models) {
+                const tbody = document.getElementById("formatModelsBody");
+                if (!models || models.length === 0) {
+                    tbody.innerHTML =
+                        '<tr><td colspan="6" class="text-center text-muted">No models configured</td></tr>';
+                    return;
+                }
+                tbody.innerHTML = models
+                    .map(
+                        (m) => `
+                    <tr>
+                        <td class="fw-medium">${escapeHtmlSetting(m.alias)}</td>
+                        <td><span class="badge bg-secondary">${escapeHtmlSetting(m.provider)}</span></td>
+                        <td><code>${escapeHtmlSetting(m.name)}</code></td>
+                        <td><small class="text-muted">${escapeHtmlSetting(m.base_url || "-")}</small></td>
+                        <td>
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" role="switch" ${m.enabled ? "checked" : ""} onchange="toggleFormatModel(${m.id}, this.checked)">
+                            </div>
+                        </td>
+                        <td>
+                            <button class="btn btn-sm btn-outline-primary me-1" onclick="editFormatModel(${m.id})"><i class="bi bi-pencil"></i></button>
+                            <button class="btn btn-sm btn-outline-danger" onclick="deleteFormatModel(${m.id}, '${escapeHtmlSetting(m.alias)}')"><i class="bi bi-trash"></i></button>
+                        </td>
+                    </tr>
+                `,
+                    )
+                    .join("");
+            }
+
+            function escapeHtmlSetting(str) {
+                if (!str) return "";
+                const div = document.createElement("div");
+                div.textContent = str;
+                return div.innerHTML;
+            }
+
+            function showModelForm() {
+                document.getElementById("modelFormCard").style.display = "";
+                document.getElementById("addModelBtn").style.display = "none";
+                document.getElementById("modelFormTitle").textContent =
+                    "Add New Model";
+                document.getElementById("modelFormId").value = "";
+                document.getElementById("modelFormAlias").value = "";
+                document.getElementById("modelFormProvider").value = "";
+                document.getElementById("modelFormName").value = "";
+                document.getElementById("modelFormBaseUrl").value = "";
+                document.getElementById("modelFormApiKey").value = "";
+                document.getElementById("modelFormContextLength").value = "";
+                toggleModelFormFields();
+            }
+
+            function hideModelForm() {
+                document.getElementById("modelFormCard").style.display = "none";
+                document.getElementById("addModelBtn").style.display = "";
+            }
+
+            function editFormatModel(id) {
+                const m = allFormatModels.find((x) => x.id === id);
+                if (!m) return;
+                document.getElementById("modelFormCard").style.display = "";
+                document.getElementById("addModelBtn").style.display = "none";
+                document.getElementById("modelFormTitle").textContent =
+                    "Edit Model: " + m.alias;
+                document.getElementById("modelFormId").value = m.id;
+                document.getElementById("modelFormAlias").value = m.alias;
+                document.getElementById("modelFormProvider").value = m.provider;
+                document.getElementById("modelFormName").value = m.name;
+                document.getElementById("modelFormBaseUrl").value =
+                    m.base_url || "";
+                document.getElementById("modelFormApiKey").value =
+                    m.api_key || "";
+                document.getElementById("modelFormContextLength").value =
+                    m.context_length || "";
+                toggleModelFormFields();
+            }
+
+            function toggleModelFormFields() {
+                const provider =
+                    document.getElementById("modelFormProvider").value;
+                const baseUrlGroup = document.getElementById(
+                    "modelFormBaseUrlGroup",
+                );
+                const apiKeyGroup = document.getElementById(
+                    "modelFormApiKeyGroup",
+                );
+                if (provider === "openai-compatible") {
+                    baseUrlGroup.style.display = "";
+                    apiKeyGroup.style.display = "none";
+                } else if (provider) {
+                    baseUrlGroup.style.display = "none";
+                    apiKeyGroup.style.display = "";
                 } else {
-                    alert('Error: ' + data.error);
+                    baseUrlGroup.style.display = "none";
+                    apiKeyGroup.style.display = "none";
                 }
-            } catch (error) {
-                alert('Failed to save prompt: ' + error);
             }
-        });
 
-        document.getElementById('resetPromptBtn')?.addEventListener('click', async function() {
-            if (!confirm('Reset to default prompt?')) return;
+            // Handle form submission
+            document
+                .getElementById("modelForm")
+                ?.addEventListener("submit", async function (e) {
+                    e.preventDefault();
+                    const id = document.getElementById("modelFormId").value;
+                    const provider =
+                        document.getElementById("modelFormProvider").value;
+                    const ctxVal = document.getElementById(
+                        "modelFormContextLength",
+                    ).value;
+                    const data = {
+                        alias: document
+                            .getElementById("modelFormAlias")
+                            .value.trim(),
+                        provider: provider,
+                        name: document
+                            .getElementById("modelFormName")
+                            .value.trim(),
+                        context_length: ctxVal ? parseInt(ctxVal) : null,
+                    };
+                    if (provider === "openai-compatible") {
+                        data.base_url = document
+                            .getElementById("modelFormBaseUrl")
+                            .value.trim();
+                    } else {
+                        data.api_key = document
+                            .getElementById("modelFormApiKey")
+                            .value.trim();
+                    }
 
-            try {
-                const response = await fetch('/api/settings/prompt', { method: 'DELETE' });
-                const data = await response.json();
+                    try {
+                        let resp;
+                        if (id) {
+                            resp = await fetch(
+                                `/api/config/format_models/${id}`,
+                                {
+                                    method: "PUT",
+                                    headers: {
+                                        "Content-Type": "application/json",
+                                    },
+                                    body: JSON.stringify(data),
+                                },
+                            );
+                        } else {
+                            resp = await fetch("/api/config/format_models", {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify(data),
+                            });
+                        }
+                        const result = await resp.json();
+                        if (result.error) {
+                            alert("Error: " + result.error);
+                            return;
+                        }
+                        hideModelForm();
+                        await loadFormatModels();
+                    } catch (err) {
+                        alert("Failed to save model: " + err.message);
+                    }
+                });
 
-                if (data.success) {
-                    document.getElementById('systemPromptInput').value = defaultPrompt;
-                    const status = document.getElementById('promptStatus');
-                    status.textContent = 'Reset to default prompt';
-                    status.className = 'form-text text-muted';
+            async function toggleFormatModel(id, enabled) {
+                try {
+                    const resp = await fetch(
+                        `/api/config/format_models/${id}/toggle`,
+                        {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ enabled }),
+                        },
+                    );
+                    const result = await resp.json();
+                    if (result.error) {
+                        alert("Error: " + result.error);
+                        // Reload to revert
+                        await loadFormatModels();
+                    }
+                } catch (err) {
+                    alert("Failed to toggle model: " + err.message);
+                    await loadFormatModels();
                 }
-            } catch (error) {
-                alert('Failed to reset prompt: ' + error);
             }
-        });
-    </script>
-    {% block extra_js %}{% endblock %}
-</body>
+
+            async function deleteFormatModel(id, alias) {
+                if (!confirm(`Delete model "${alias}"?`)) return;
+                try {
+                    const resp = await fetch(
+                        `/api/config/format_models/${id}`,
+                        {
+                            method: "DELETE",
+                        },
+                    );
+                    const result = await resp.json();
+                    if (result.error) {
+                        alert("Error: " + result.error);
+                        return;
+                    }
+                    await loadFormatModels();
+                } catch (err) {
+                    alert("Failed to delete model: " + err.message);
+                }
+            }
+        </script>
+        {% block extra_js %}{% endblock %}
+    </body>
 </html>
-

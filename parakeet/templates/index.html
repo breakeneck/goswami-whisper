@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parakeet TDT Transcription</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0d1117;
+            color: #c9d1d9;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .container {
+            max-width: 600px;
+            width: 100%;
+            padding: 2rem;
+        }
+        h1 {
+            text-align: center;
+            color: #58a6ff;
+            margin-bottom: 0.5rem;
+        }
+        .subtitle {
+            text-align: center;
+            color: #8b949e;
+            margin-bottom: 2rem;
+        }
+        .upload-area {
+            border: 2px dashed #30363d;
+            border-radius: 12px;
+            padding: 3rem 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.2s;
+        }
+        .upload-area:hover, .upload-area.dragover {
+            border-color: #58a6ff;
+        }
+        .upload-area p { color: #8b949e; margin-bottom: 1rem; }
+        select {
+            width: 100%;
+            padding: 0.75rem;
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            color: #c9d1d9;
+            margin-bottom: 1rem;
+        }
+        button {
+            width: 100%;
+            padding: 0.75rem;
+            background: #238636;
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-size: 1rem;
+            cursor: pointer;
+        }
+        button:hover { background: #2ea043; }
+        button:disabled { background: #30363d; cursor: not-allowed; }
+        .result {
+            margin-top: 1rem;
+            padding: 1rem;
+            background: #161b22;
+            border-radius: 8px;
+            white-space: pre-wrap;
+            display: none;
+        }
+        .status {
+            text-align: center;
+            margin-top: 1rem;
+            color: #8b949e;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Parakeet TDT 0.6B</h1>
+        <p class="subtitle">NVIDIA ONNX-optimized speech transcription</p>
+
+        <select id="model">
+            <option value="parakeet-tdt-0.6b-v3">parakeet-tdt-0.6b-v3 (INT8 - Fastest)</option>
+            <option value="grikdotnet/parakeet-tdt-0.6b-fp16">grikdotnet/parakeet-tdt-0.6b-fp16 (FP16)</option>
+            <option value="istupakov/parakeet-tdt-0.6b-v3-onnx">istupakov/parakeet-tdt-0.6b-v3-onnx (FP32)</option>
+        </select>
+
+        <div class="upload-area" id="dropArea">
+            <p>Drop audio file here or click to select</p>
+            <input type="file" id="fileInput" accept="audio/*,video/*" style="display:none">
+            <p id="fileName" style="color:#58a6ff"></p>
+        </div>
+
+        <div style="margin-top:1rem">
+            <button id="transcribeBtn" disabled>Transcribe</button>
+        </div>
+
+        <p class="status" id="status"></p>
+        <div class="result" id="result"></div>
+    </div>
+
+    <script>
+        const dropArea = document.getElementById('dropArea');
+        const fileInput = document.getElementById('fileInput');
+        const fileName = document.getElementById('fileName');
+        const transcribeBtn = document.getElementById('transcribeBtn');
+        const status = document.getElementById('status');
+        const result = document.getElementById('result');
+        const model = document.getElementById('model');
+
+        dropArea.addEventListener('click', () => fileInput.click());
+        dropArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropArea.classList.add('dragover');
+        });
+        dropArea.addEventListener('dragleave', () => dropArea.classList.remove('dragover'));
+        dropArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropArea.classList.remove('dragover');
+            if (e.dataTransfer.files[0]) {
+                fileInput.files = e.dataTransfer.files;
+                updateFile();
+            }
+        });
+        fileInput.addEventListener('change', updateFile);
+
+        function updateFile() {
+            if (fileInput.files[0]) {
+                fileName.textContent = fileInput.files[0].name;
+                transcribeBtn.disabled = false;
+            }
+        }
+
+        transcribeBtn.addEventListener('click', async () => {
+            const file = fileInput.files[0];
+            if (!file) return;
+
+            transcribeBtn.disabled = true;
+            status.textContent = 'Transcribing...';
+            result.style.display = 'none';
+
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('model', model.value);
+            formData.append('response_format', 'text');
+
+            try {
+                const res = await fetch('/v1/audio/transcriptions', {
+                    method: 'POST',
+                    body: formData,
+                });
+                const data = await res.text();
+                if (res.ok) {
+                    result.textContent = data;
+                    result.style.display = 'block';
+                    status.textContent = 'Done!';
+                } else {
+                    status.textContent = 'Error: ' + data;
+                }
+            } catch (err) {
+                status.textContent = 'Error: ' + err.message;
+            }
+            transcribeBtn.disabled = false;
+        });
+    </script>
+</body>
+</html>

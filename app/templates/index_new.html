@@ -1,10 +1,8 @@
-{% extends "base.html" %}
-
-{% block title %}Home - Goswami Whisper{% endblock %}
-
+{% extends "base.html" %} {% block title %}Home - Goswami Whisper{% endblock %}
 {% block extra_css %}
 <style>
-    .upload-table th, .upload-table td {
+    .upload-table th,
+    .upload-table td {
         vertical-align: middle;
     }
     .child-table {
@@ -43,10 +41,18 @@
     .modal-lg-custom {
         max-width: 700px;
     }
-    .status-pending { color: #6c757d; }
-    .status-processing { color: #ffc107; }
-    .status-completed { color: #28a745; }
-    .status-error { color: #dc3545; }
+    .status-pending {
+        color: #6c757d;
+    }
+    .status-processing {
+        color: #ffc107;
+    }
+    .status-completed {
+        color: #28a745;
+    }
+    .status-error {
+        color: #dc3545;
+    }
     .streaming-text {
         white-space: pre-wrap;
         font-family: monospace;
@@ -55,6 +61,18 @@
         border-radius: 0.5rem;
         max-height: 400px;
         overflow-y: auto;
+    }
+    .streaming-thinking {
+        color: #6c757d;
+        font-style: italic;
+    }
+    .streaming-content {
+        color: #212529;
+    }
+    .streaming-content.done {
+        border-top: 1px solid #dee2e6;
+        margin-top: 0.5rem;
+        padding-top: 0.5rem;
     }
     .search-highlight {
         background-color: #fff3cd;
@@ -136,15 +154,21 @@
     }
 </style>
 {% endblock %}
-
 {% block content %}
 <div class="row">
     <!-- Search Results (hidden by default) -->
-    <div class="col-12 mb-4" id="searchResults" style="display: none;">
+    <div class="col-12 mb-4" id="searchResults" style="display: none">
         <div class="card">
-            <div class="card-header d-flex justify-content-between align-items-center">
-                <h5 class="mb-0"><i class="bi bi-search me-2"></i>Search Results</h5>
-                <button class="btn btn-sm btn-outline-secondary" id="clearSearch">
+            <div
+                class="card-header d-flex justify-content-between align-items-center"
+            >
+                <h5 class="mb-0">
+                    <i class="bi bi-search me-2"></i>Search Results
+                </h5>
+                <button
+                    class="btn btn-sm btn-outline-secondary"
+                    id="clearSearch"
+                >
                     <i class="bi bi-x"></i> Clear
                 </button>
             </div>
@@ -157,22 +181,39 @@
     <!-- Uploads Table -->
     <div class="col-12">
         <div class="card">
-            <div class="card-header d-flex justify-content-between align-items-center">
+            <div
+                class="card-header d-flex justify-content-between align-items-center"
+            >
                 <h5 class="mb-0">
                     <i class="bi bi-files me-2"></i>All Uploads
                 </h5>
                 <div class="d-flex gap-2">
-                    <div class="input-group" style="max-width: 250px;">
-                        <input type="text" class="form-control form-control-sm" id="searchInput"
-                               placeholder="Search transcriptions...">
-                        <button class="btn btn-outline-light btn-sm" type="button" id="searchBtn">
+                    <div class="input-group" style="max-width: 250px">
+                        <input
+                            type="text"
+                            class="form-control form-control-sm"
+                            id="searchInput"
+                            placeholder="Search transcriptions..."
+                        />
+                        <button
+                            class="btn btn-outline-light btn-sm"
+                            type="button"
+                            id="searchBtn"
+                        >
                             <i class="bi bi-search"></i>
                         </button>
                     </div>
-                    <button class="btn btn-light btn-sm" data-bs-toggle="modal" data-bs-target="#uploadModal">
+                    <button
+                        class="btn btn-light btn-sm"
+                        data-bs-toggle="modal"
+                        data-bs-target="#uploadModal"
+                    >
                         <i class="bi bi-upload me-1"></i> Upload
                     </button>
-                    <button class="btn btn-outline-light btn-sm" id="refreshBtn">
+                    <button
+                        class="btn btn-outline-light btn-sm"
+                        id="refreshBtn"
+                    >
                         <i class="bi bi-arrow-clockwise"></i>
                     </button>
                 </div>
@@ -182,7 +223,7 @@
                     <table class="table table-hover upload-table mb-0">
                         <thead class="table-light">
                             <tr>
-                                <th style="width: 30px;"></th>
+                                <th style="width: 30px"></th>
                                 <th>Filename</th>
                                 <th>Duration</th>
                                 <th>Status</th>
@@ -195,9 +236,16 @@
                         </tbody>
                     </table>
                 </div>
-                <div class="text-center py-4 text-muted" id="noUploadsMessage" style="display: none;">
+                <div
+                    class="text-center py-4 text-muted"
+                    id="noUploadsMessage"
+                    style="display: none"
+                >
                     <i class="bi bi-inbox display-4"></i>
-                    <p class="mt-2">No uploads yet. Click Upload to add your first recording!</p>
+                    <p class="mt-2">
+                        No uploads yet. Click Upload to add your first
+                        recording!
+                    </p>
                 </div>
             </div>
         </div>
@@ -209,57 +257,92 @@
     <div class="modal-dialog modal-lg-custom">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title"><i class="bi bi-upload me-2"></i>Upload Recording</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <h5 class="modal-title">
+                    <i class="bi bi-upload me-2"></i>Upload Recording
+                </h5>
+                <button
+                    type="button"
+                    class="btn-close"
+                    data-bs-dismiss="modal"
+                ></button>
             </div>
             <div class="modal-body">
                 <form id="uploadForm">
                     <div class="mb-3">
                         <label class="form-label fw-bold">
-                            <i class="bi bi-file-earmark-music me-1"></i>Upload Audio/Video File
+                            <i class="bi bi-file-earmark-music me-1"></i>Upload
+                            Audio/Video File
                         </label>
-                        <input type="file" class="form-control" name="file" id="fileInput"
-                               accept=".mp3,.mp4,.wav,.webm,.m4a,.ogg,.flac">
+                        <input
+                            type="file"
+                            class="form-control"
+                            name="file"
+                            id="fileInput"
+                            accept=".mp3,.mp4,.wav,.webm,.m4a,.ogg,.flac"
+                        />
                         <div class="form-text">
-                            Supported formats: MP3, MP4, WAV, WebM, M4A, OGG, FLAC (max 500MB)
+                            Supported formats: MP3, MP4, WAV, WebM, M4A, OGG,
+                            FLAC (max 500MB)
                         </div>
                     </div>
 
                     <div class="text-center my-3">
                         <span class="bg-white px-3 text-muted">OR</span>
-                        <hr class="mt-n3">
+                        <hr class="mt-n3" />
                     </div>
 
                     <div class="mb-3">
                         <label class="form-label fw-bold">
-                            <i class="bi bi-link-45deg me-1"></i>Enter URL (YouTube, etc.)
+                            <i class="bi bi-link-45deg me-1"></i>Enter URL
+                            (YouTube, etc.)
                         </label>
-                        <input type="url" class="form-control" name="url" id="urlInput"
-                               placeholder="https://youtube.com/watch?v=...">
+                        <input
+                            type="url"
+                            class="form-control"
+                            name="url"
+                            id="urlInput"
+                            placeholder="https://youtube.com/watch?v=..."
+                        />
                     </div>
 
                     <div class="text-center my-3">
                         <span class="bg-white px-3 text-muted">OR</span>
-                        <hr class="mt-n3">
+                        <hr class="mt-n3" />
                     </div>
 
                     <!-- Upload by ID -->
                     <div class="mb-3">
                         <label class="form-label fw-bold">
-                            <i class="bi bi-database me-1"></i>Upload by Media ID
+                            <i class="bi bi-database me-1"></i>Upload by Media
+                            ID
                         </label>
                         <div class="input-group">
-                            <input type="number" class="form-control" id="mediaIdInput"
-                                   placeholder="Enter media ID from Goswami database" min="1">
-                            <button class="btn btn-outline-secondary" type="button" id="lookupMediaBtn" title="Look up media info">
+                            <input
+                                type="number"
+                                class="form-control"
+                                id="mediaIdInput"
+                                placeholder="Enter media ID from Goswami database"
+                                min="1"
+                            />
+                            <button
+                                class="btn btn-outline-secondary"
+                                type="button"
+                                id="lookupMediaBtn"
+                                title="Look up media info"
+                            >
                                 <i class="bi bi-search"></i>
                             </button>
                         </div>
                         <div class="form-text">
-                            Look up an audio file from the Goswami database by its ID
+                            Look up an audio file from the Goswami database by
+                            its ID
                         </div>
                         <!-- Media info preview -->
-                        <div id="mediaInfoPreview" class="mt-2" style="display: none;">
+                        <div
+                            id="mediaInfoPreview"
+                            class="mt-2"
+                            style="display: none"
+                        >
                             <div class="card card-body bg-light border">
                                 <div class="small">
                                     <strong id="mediaPreviewTitle"></strong>
@@ -271,7 +354,10 @@
                                         <span id="mediaPreviewPath"></span>
                                     </div>
                                     <div class="mt-1">
-                                        <span id="mediaPreviewStatus" class="badge"></span>
+                                        <span
+                                            id="mediaPreviewStatus"
+                                            class="badge"
+                                        ></span>
                                     </div>
                                 </div>
                             </div>
@@ -280,8 +366,18 @@
                 </form>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-primary" id="uploadSubmitBtn">
+                <button
+                    type="button"
+                    class="btn btn-secondary"
+                    data-bs-dismiss="modal"
+                >
+                    Cancel
+                </button>
+                <button
+                    type="button"
+                    class="btn btn-primary"
+                    id="uploadSubmitBtn"
+                >
                     <i class="bi bi-upload me-1"></i>Upload
                 </button>
             </div>
@@ -294,11 +390,17 @@
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title"><i class="bi bi-soundwave me-2"></i>Transcribe</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <h5 class="modal-title">
+                    <i class="bi bi-soundwave me-2"></i>Transcribe
+                </h5>
+                <button
+                    type="button"
+                    class="btn-close"
+                    data-bs-dismiss="modal"
+                ></button>
             </div>
             <div class="modal-body">
-                <input type="hidden" id="transcribeUploadId">
+                <input type="hidden" id="transcribeUploadId" />
                 <div class="mb-3">
                     <label class="form-label fw-bold">Provider</label>
                     <select class="form-select" id="transcribeProvider">
@@ -316,8 +418,18 @@
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-primary" id="transcribeSubmitBtn">
+                <button
+                    type="button"
+                    class="btn btn-secondary"
+                    data-bs-dismiss="modal"
+                >
+                    Cancel
+                </button>
+                <button
+                    type="button"
+                    class="btn btn-primary"
+                    id="transcribeSubmitBtn"
+                >
                     <i class="bi bi-play-fill me-1"></i>Start Transcription
                 </button>
             </div>
@@ -330,36 +442,37 @@
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title"><i class="bi bi-magic me-2"></i>Format</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <h5 class="modal-title">
+                    <i class="bi bi-magic me-2"></i>Format
+                </h5>
+                <button
+                    type="button"
+                    class="btn-close"
+                    data-bs-dismiss="modal"
+                ></button>
             </div>
             <div class="modal-body">
-                <input type="hidden" id="formatTranscribeId">
+                <input type="hidden" id="formatTranscribeId" />
                 <div class="mb-3">
-                    <label class="form-label fw-bold">Provider</label>
-                    <select class="form-select" id="formatProvider">
-                        <option value="anthropic">Anthropic (Claude)</option>
-                        <option value="openai">OpenAI</option>
-                        <option value="gemini">Google Gemini</option>
-                        <option value="xai">xAI (Grok)</option>
-                        <option value="zhipu">Zhipu AI (智谱)</option>
-                        <option value="lmstudio">LM Studio (Local)</option>
-                        <option value="ollama">Ollama (Local)</option>
-                        <option value="vllm">vLLM (Local)</option>
-                        <option value="llama">Llama.cpp (Local)</option>
-                    </select>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label fw-bold">Model</label>
+                    <label class="form-label fw-bold">Format Model</label>
                     <select class="form-select" id="formatModel">
-                        <!-- Models will be populated dynamically -->
+                        <option value="">Select a format model...</option>
                     </select>
                 </div>
-
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-primary" id="formatSubmitBtn">
+                <button
+                    type="button"
+                    class="btn btn-secondary"
+                    data-bs-dismiss="modal"
+                >
+                    Cancel
+                </button>
+                <button
+                    type="button"
+                    class="btn btn-primary"
+                    id="formatSubmitBtn"
+                >
                     <i class="bi bi-play-fill me-1"></i>Start Formatting
                 </button>
             </div>
@@ -367,104 +480,159 @@
     </div>
 </div>
 
-
 <!-- Wizard Modal - single dialog, all-in-one -->
 <div class="modal fade" id="wizardModal" tabindex="-1">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title"><i class="bi bi-rocket-takeoff me-2"></i>Quick Process Wizard</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <h5 class="modal-title">
+                    <i class="bi bi-rocket-takeoff me-2"></i>Quick Process
+                    Wizard
+                </h5>
+                <button
+                    type="button"
+                    class="btn-close"
+                    data-bs-dismiss="modal"
+                ></button>
             </div>
             <div class="modal-body">
-
                 <!-- Step 1: Source -->
                 <div class="mb-4">
-                    <h6 class="fw-bold text-primary"><i class="bi bi-1-circle me-1"></i>Source</h6>
+                    <h6 class="fw-bold text-primary">
+                        <i class="bi bi-1-circle me-1"></i>Source
+                    </h6>
                     <div class="row g-2">
                         <div class="col-md-6">
                             <label class="form-label small">Upload file</label>
-                            <input type="file" class="form-control form-control-sm" id="wizardFileInput" accept="audio/*,.mp4,.webm,.m4a,.ogg,.flac">
+                            <input
+                                type="file"
+                                class="form-control form-control-sm"
+                                id="wizardFileInput"
+                                accept="audio/*,.mp4,.webm,.m4a,.ogg,.flac"
+                            />
                         </div>
                         <div class="col-md-3">
                             <label class="form-label small">Or URL</label>
-                            <input type="url" class="form-control form-control-sm" id="wizardUrlInput" placeholder="https://...">
+                            <input
+                                type="url"
+                                class="form-control form-control-sm"
+                                id="wizardUrlInput"
+                                placeholder="https://..."
+                            />
                         </div>
                         <div class="col-md-3">
                             <label class="form-label small">Or Media ID</label>
-                            <input type="number" class="form-control form-control-sm" id="wizardMediaIdInput" placeholder="e.g. 12345">
+                            <input
+                                type="number"
+                                class="form-control form-control-sm"
+                                id="wizardMediaIdInput"
+                                placeholder="e.g. 12345"
+                            />
                         </div>
                     </div>
                 </div>
 
                 <!-- Step 2: Transcribe -->
                 <div class="mb-4">
-                    <h6 class="fw-bold text-success"><i class="bi bi-2-circle me-1"></i>Transcribe</h6>
+                    <h6 class="fw-bold text-success">
+                        <i class="bi bi-2-circle me-1"></i>Transcribe
+                    </h6>
                     <div class="row g-2">
                         <div class="col-md-6">
                             <label class="form-label small">Provider</label>
-                            <select class="form-select form-select-sm" id="wizardTranscribeProvider">
-                                <option value="faster-whisper">Faster Whisper</option>
+                            <select
+                                class="form-select form-select-sm"
+                                id="wizardTranscribeProvider"
+                            >
+                                <option value="faster-whisper">
+                                    Faster Whisper
+                                </option>
                                 <option value="whisper">OpenAI Whisper</option>
                                 <option value="qwen3-asr">Qwen3-ASR</option>
-                                <option value="parakeet">NVIDIA Parakeet</option>
+                                <option value="parakeet">
+                                    NVIDIA Parakeet
+                                </option>
                             </select>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label small">Model</label>
-                            <select class="form-select form-select-sm" id="wizardTranscribeModel"></select>
+                            <select
+                                class="form-select form-select-sm"
+                                id="wizardTranscribeModel"
+                            ></select>
                         </div>
                     </div>
                 </div>
 
                 <!-- Step 3: Format -->
                 <div class="mb-4">
-                    <h6 class="fw-bold text-warning"><i class="bi bi-3-circle me-1"></i>Format</h6>
+                    <h6 class="fw-bold text-warning">
+                        <i class="bi bi-3-circle me-1"></i>Format
+                    </h6>
                     <div class="row g-2">
-                        <div class="col-md-6">
-                            <label class="form-label small">Provider</label>
-                            <select class="form-select form-select-sm" id="wizardFormatProvider">
-                                <option value="anthropic">Anthropic (Claude)</option>
-                                <option value="openai">OpenAI</option>
-                                <option value="gemini">Google Gemini</option>
-                                <option value="xai">xAI (Grok)</option>
-                                <option value="zhipu">Zhipu AI</option>
-                                <option value="lmstudio">LM Studio (Local)</option>
-                                <option value="ollama">Ollama (Local)</option>
-                                <option value="vllm">vLLM (Local)</option>
-                                <option value="llama">Llama.cpp (Local)</option>
+                        <div class="col-md-12">
+                            <label class="form-label small">Format Model</label>
+                            <select
+                                class="form-select form-select-sm"
+                                id="wizardFormatModel"
+                            >
+                                <option value="">
+                                    Select a format model...
+                                </option>
                             </select>
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label small">Model</label>
-                            <select class="form-select form-select-sm" id="wizardFormatModel"></select>
                         </div>
                     </div>
                 </div>
 
                 <!-- Progress area (hidden until running) -->
-                <div id="wizardProgressArea" style="display:none;">
-                    <div class="progress mb-2" style="height:20px;">
-                        <div class="progress-bar progress-bar-striped progress-bar-animated" id="wizardProgressBar" style="width:0%"></div>
+                <div id="wizardProgressArea" style="display: none">
+                    <div class="progress mb-2" style="height: 20px">
+                        <div
+                            class="progress-bar progress-bar-striped progress-bar-animated"
+                            id="wizardProgressBar"
+                            style="width: 0%"
+                        ></div>
                     </div>
-                    <p class="small text-muted" id="wizardProgressText">Starting...</p>
+                    <p class="small text-muted" id="wizardProgressText">
+                        Starting...
+                    </p>
                 </div>
 
                 <!-- Result area (hidden until done) -->
-                <div id="wizardResultArea" style="display:none;">
+                <div id="wizardResultArea" style="display: none">
                     <div class="alert alert-success py-2 mb-2">
                         <i class="bi bi-check-circle me-1"></i> All done!
                     </div>
                     <div class="d-flex gap-2">
-                        <button class="btn btn-sm btn-outline-info" onclick="wizardViewResult()"><i class="bi bi-eye me-1"></i>View</button>
-                        <button class="btn btn-sm btn-outline-success" onclick="wizardIndex()"><i class="bi bi-database me-1"></i>Index</button>
+                        <button
+                            class="btn btn-sm btn-outline-info"
+                            onclick="wizardViewResult()"
+                        >
+                            <i class="bi bi-eye me-1"></i>View
+                        </button>
+                        <button
+                            class="btn btn-sm btn-outline-success"
+                            onclick="wizardIndex()"
+                        >
+                            <i class="bi bi-database me-1"></i>Index
+                        </button>
                     </div>
                 </div>
-
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-primary" id="wizardRunBtn" onclick="wizardRun()">
+                <button
+                    type="button"
+                    class="btn btn-secondary"
+                    data-bs-dismiss="modal"
+                >
+                    Cancel
+                </button>
+                <button
+                    type="button"
+                    class="btn btn-primary"
+                    id="wizardRunBtn"
+                    onclick="wizardRun()"
+                >
                     <i class="bi bi-play-fill me-1"></i>Run All
                 </button>
             </div>
@@ -473,28 +641,35 @@
 </div>
 
 <!-- Progress Modal -->
-<div class="modal fade" id="progressModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false">
+<div
+    class="modal fade"
+    id="progressModal"
+    tabindex="-1"
+    data-bs-backdrop="static"
+    data-bs-keyboard="false"
+>
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="progressModalTitle">Processing...</h5>
+                <h5 class="modal-title" id="progressModalTitle">
+                    Processing...
+                </h5>
             </div>
             <div class="modal-body">
                 <div id="progressContent">
-                    <div class="text-center py-4">
-                        <div class="spinner-border text-primary mb-3" role="status">
+                    <div class="text-center py-2">
+                        <div
+                            class="spinner-border text-primary mb-2"
+                            role="status"
+                        >
                             <span class="visually-hidden">Loading...</span>
                         </div>
-                        <div class="progress mb-3" style="height: 25px;">
-                            <div class="progress-bar progress-bar-striped progress-bar-animated"
-                                 role="progressbar" id="progressBar" style="width: 0%">
-                                <span id="progressText">0%</span>
-                            </div>
-                        </div>
-                        <p class="text-muted" id="progressStatus">Initializing...</p>
+                        <p class="text-muted" id="progressStatus">
+                            Initializing...
+                        </p>
                     </div>
                 </div>
-                <div id="streamingContent" style="display: none;">
+                <div id="streamingContent" style="display: none">
                     <div class="streaming-text" id="streamingText"></div>
                 </div>
             </div>
@@ -508,13 +683,27 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" id="viewTextTitle">View Text</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <button
+                    type="button"
+                    class="btn-close"
+                    data-bs-dismiss="modal"
+                ></button>
             </div>
             <div class="modal-body">
-                <pre class="streaming-text" id="viewTextContent" style="max-height: 70vh;"></pre>
+                <pre
+                    class="streaming-text"
+                    id="viewTextContent"
+                    style="max-height: 70vh"
+                ></pre>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button
+                    type="button"
+                    class="btn btn-secondary"
+                    data-bs-dismiss="modal"
+                >
+                    Close
+                </button>
             </div>
         </div>
     </div>
@@ -526,18 +715,35 @@
         <div class="modal-content">
             <div class="modal-header">
                 <div class="d-flex align-items-center gap-3 flex-wrap">
-                    <h5 class="modal-title mb-0" id="compareModalTitle">Compare Texts</h5>
-                    <div id="compareButtonsRow" class="d-flex gap-2 flex-wrap"></div>
+                    <h5 class="modal-title mb-0" id="compareModalTitle">
+                        Compare Texts
+                    </h5>
+                    <div
+                        id="compareButtonsRow"
+                        class="d-flex gap-2 flex-wrap"
+                    ></div>
                 </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <button
+                    type="button"
+                    class="btn-close"
+                    data-bs-dismiss="modal"
+                ></button>
             </div>
-            <div class="modal-body p-3" style="overflow-y: auto;">
+            <div class="modal-body p-3" style="overflow-y: auto">
                 <div id="diffContainer">
-                    <div class="text-center text-muted py-5" id="diffPlaceholder">
-                        Select items to compare using the buttons above (2-4 items)
+                    <div
+                        class="text-center text-muted py-5"
+                        id="diffPlaceholder"
+                    >
+                        Select items to compare using the buttons above (2-4
+                        items)
                     </div>
                     <div class="d-none" id="sideBySideContainer">
-                        <div class="row g-2" id="sideBySidePanels" style="height: calc(100vh - 150px);">
+                        <div
+                            class="row g-2"
+                            id="sideBySidePanels"
+                            style="height: calc(100vh - 150px)"
+                        >
                             <!-- Panels will be dynamically inserted here -->
                         </div>
                     </div>
@@ -547,90 +753,97 @@
     </div>
 </div>
 
-{% endblock %}
-
-{% block extra_js %}
+{% endblock %} {% block extra_js %}
 <script>
-// Global state
-let providersConfig = {};
-let uploadsData = [];
-let userPreferences = { transcribe: {}, format: {} };
+    // Global state
+    let providersConfig = {};
+    let uploadsData = [];
+    let userPreferences = { transcribe: {}, format: {} };
 
-// Initialize
-document.addEventListener('DOMContentLoaded', function() {
-    loadProviders();
-    loadUploads();
-    loadPreferences();
-    setupEventListeners();
-});
+    // Initialize
+    document.addEventListener("DOMContentLoaded", function () {
+        loadProviders();
+        loadUploads();
+        loadPreferences();
+        setupEventListeners();
+    });
 
-// Load provider configuration
-async function loadProviders() {
-    try {
-        const response = await fetch('/api/config/providers');
-        providersConfig = await response.json();
-        updateTranscribeModels();
-        updateFormatModels();
-    } catch (error) {
-        console.error('Error loading providers:', error);
-    }
-}
-
-// Load user preferences
-async function loadPreferences() {
-    try {
-        const response = await fetch('/api/config/preferences');
-        userPreferences = await response.json();
-    } catch (error) {
-        console.error('Error loading preferences:', error);
-    }
-}
-
-// Load all uploads
-async function loadUploads() {
-    try {
-        const response = await fetch('/api/uploads');
-        uploadsData = await response.json();
-        renderUploadsTable();
-    } catch (error) {
-        console.error('Error loading uploads:', error);
-    }
-}
-
-// Render uploads table
-function renderUploadsTable() {
-    const tbody = document.getElementById('uploadsTableBody');
-    const noUploadsMsg = document.getElementById('noUploadsMessage');
-
-    if (uploadsData.length === 0) {
-        tbody.innerHTML = '';
-        noUploadsMsg.style.display = 'block';
-        return;
+    // Load provider configuration
+    async function loadProviders() {
+        try {
+            const response = await fetch("/api/config/providers");
+            providersConfig = await response.json();
+            updateTranscribeModels();
+            updateFormatModels();
+        } catch (error) {
+            console.error("Error loading providers:", error);
+        }
     }
 
-    noUploadsMsg.style.display = 'none';
+    // Load user preferences
+    async function loadPreferences() {
+        try {
+            const response = await fetch("/api/config/preferences");
+            userPreferences = await response.json();
+        } catch (error) {
+            console.error("Error loading preferences:", error);
+        }
+    }
 
-    let html = '';
-    uploadsData.forEach(upload => {
-        const hasTranscribes = upload.transcribes && upload.transcribes.length > 0;
-        const isIndexed = upload.is_indexed;
-        const rowClass = isIndexed ? 'indexed-row' : (hasIndexedChild(upload) ? 'has-indexed-child' : '');
+    // Load all uploads
+    async function loadUploads() {
+        try {
+            const response = await fetch("/api/uploads");
+            uploadsData = await response.json();
+            renderUploadsTable();
+        } catch (error) {
+            console.error("Error loading uploads:", error);
+        }
+    }
 
-        html += `
+    // Render uploads table
+    function renderUploadsTable() {
+        const tbody = document.getElementById("uploadsTableBody");
+        const noUploadsMsg = document.getElementById("noUploadsMessage");
+
+        if (uploadsData.length === 0) {
+            tbody.innerHTML = "";
+            noUploadsMsg.style.display = "block";
+            return;
+        }
+
+        noUploadsMsg.style.display = "none";
+
+        let html = "";
+        uploadsData.forEach((upload) => {
+            const hasTranscribes =
+                upload.transcribes && upload.transcribes.length > 0;
+            const isIndexed = upload.is_indexed;
+            const rowClass = isIndexed
+                ? "indexed-row"
+                : hasIndexedChild(upload)
+                  ? "has-indexed-child"
+                  : "";
+
+            html += `
             <tr class="${rowClass}" data-upload-id="${upload.id}">
                 <td class="expand-btn" onclick="toggleExpand(this, ${upload.id})">
-                    ${hasTranscribes ? '<i class="bi bi-chevron-right"></i>' : ''}
+                    ${hasTranscribes ? '<i class="bi bi-chevron-right"></i>' : ""}
                 </td>
                 <td>
                     <i class="bi bi-file-earmark-music me-1"></i>
                     ${escapeHtml(upload.original_filename || upload.filename)}
-                    ${upload.source_url ? `<br><small class="text-muted"><i class="bi bi-link-45deg"></i> ${escapeHtml(upload.source_url.substring(0, 50))}...</small>` : ''}
+                    ${upload.source_url ? `<br><small class="text-muted"><i class="bi bi-link-45deg"></i> ${escapeHtml(upload.source_url.substring(0, 50))}...</small>` : ""}
                 </td>
                 <td>${formatDuration(upload.duration_seconds)}</td>
                 <td>
-                    ${isIndexed ? '<span class="badge bg-success"><i class="bi bi-check-circle"></i> Indexed</span>' :
-                      hasTranscribes ? '<span class="badge bg-info">Has Transcriptions</span>' :
-                      '<span class="badge bg-secondary">Pending</span>'}
+                    ${
+                        isIndexed
+                            ? '<span class="badge bg-success"><i class="bi bi-check-circle"></i> Indexed</span>'
+                            : hasTranscribes
+                              ? '<span class="badge bg-info">Has Transcriptions</span>'
+                              : '<span class="badge bg-secondary">Pending</span>'
+                    }
                 </td>
                 <td>${formatDate(upload.created_at)}</td>
                 <td>
@@ -641,16 +854,24 @@ function renderUploadsTable() {
                         <button class="btn btn-outline-primary action-btn" onclick="openTranscribeModal(${upload.id})" title="Transcribe">
                             <i class="bi bi-soundwave"></i>
                         </button>
-                        ${hasMultipleCompletedTranscribes(upload) ? `
+                        ${
+                            hasMultipleCompletedTranscribes(upload)
+                                ? `
                             <button class="btn btn-outline-info action-btn" onclick="openCompareModal('transcribe', ${upload.id})" title="Compare Transcriptions">
                                 <i class="bi bi-file-diff"></i>
                             </button>
-                        ` : ''}
-                        ${isIndexed ? `
+                        `
+                                : ""
+                        }
+                        ${
+                            isIndexed
+                                ? `
                             <button class="btn btn-outline-danger action-btn" onclick="removeIndex(${upload.id})" title="Remove Index">
                                 <i class="bi bi-x-circle"></i>
                             </button>
-                        ` : ''}
+                        `
+                                : ""
+                        }
                         <button class="btn btn-outline-danger action-btn" onclick="deleteUpload(${upload.id})" title="Delete">
                             <i class="bi bi-trash"></i>
                         </button>
@@ -659,9 +880,9 @@ function renderUploadsTable() {
             </tr>
         `;
 
-        // Add nested transcriptions row
-        if (hasTranscribes) {
-            html += `
+            // Add nested transcriptions row
+            if (hasTranscribes) {
+                html += `
                 <tr class="nested-table" id="transcribes-${upload.id}">
                     <td colspan="6" class="p-0">
                         <div class="child-table">
@@ -684,27 +905,28 @@ function renderUploadsTable() {
                     </td>
                 </tr>
             `;
-        }
-    });
+            }
+        });
 
-    tbody.innerHTML = html;
-}
+        tbody.innerHTML = html;
+    }
 
-function renderTranscribes(transcribes, uploadId) {
-    let html = '';
-    const completedTranscribes = transcribes.filter(t => t.status === 'completed' && t.text);
-    const hasMultipleTranscribes = completedTranscribes.length > 1;
+    function renderTranscribes(transcribes, uploadId) {
+        let html = "";
+        const completedTranscribes = transcribes.filter(
+            (t) => t.status === "completed" && t.text,
+        );
+        const hasMultipleTranscribes = completedTranscribes.length > 1;
 
+        transcribes.forEach((t) => {
+            const hasContents = t.contents && t.contents.length > 0;
+            const hasIndexedContent = t.contents?.some((c) => c.is_indexed);
+            const rowClass = hasIndexedContent ? "has-indexed-child" : "";
 
-    transcribes.forEach(t => {
-        const hasContents = t.contents && t.contents.length > 0;
-        const hasIndexedContent = t.contents?.some(c => c.is_indexed);
-        const rowClass = hasIndexedContent ? 'has-indexed-child' : '';
-
-        html += `
+            html += `
             <tr class="${rowClass}" data-transcribe-id="${t.id}">
                 <td class="expand-btn" onclick="toggleTranscribeExpand(this, ${t.id})">
-                    ${hasContents ? '<i class="bi bi-chevron-right"></i>' : ''}
+                    ${hasContents ? '<i class="bi bi-chevron-right"></i>' : ""}
                 </td>
                 <td>
                     <strong>${escapeHtml(t.provider)}</strong> / ${escapeHtml(t.model)}
@@ -716,24 +938,36 @@ function renderTranscribes(transcribes, uploadId) {
                 <td>${formatDate(t.created_at)}</td>
                 <td>
                     <div class="btn-group btn-group-sm">
-                        ${t.status === 'completed' && t.text ? `
+                        ${
+                            t.status === "completed" && t.text
+                                ? `
                             <button class="btn btn-outline-info action-btn" onclick="viewTextById('transcribe', ${t.id})" title="View">
                                 <i class="bi bi-eye"></i>
                             </button>
                             <button class="btn btn-outline-primary action-btn" onclick="openFormatModal(${t.id})" title="Format">
                                 <i class="bi bi-magic"></i>
                             </button>
-                            ${hasMultipleCompletedContents(t) ? `
+                            ${
+                                hasMultipleCompletedContents(t)
+                                    ? `
                                 <button class="btn btn-outline-success action-btn" onclick="openCompareModal('content', ${t.id})" title="Compare Formattings">
                                     <i class="bi bi-file-diff"></i>
                                 </button>
-                            ` : ''}
-                        ` : ''}
-                        ${t.status === 'processing' ? `
+                            `
+                                    : ""
+                            }
+                        `
+                                : ""
+                        }
+                        ${
+                            t.status === "processing"
+                                ? `
                             <button class="btn btn-outline-warning action-btn" onclick="checkTranscriptionStatus(${t.id})" title="Check Status">
                                 <i class="bi bi-arrow-clockwise"></i>
                             </button>
-                        ` : ''}
+                        `
+                                : ""
+                        }
                         <button class="btn btn-outline-danger action-btn" onclick="deleteTranscription(${t.id})" title="Delete">
                             <i class="bi bi-trash"></i>
                         </button>
@@ -742,9 +976,9 @@ function renderTranscribes(transcribes, uploadId) {
             </tr>
         `;
 
-        // Add nested contents row
-        if (hasContents) {
-            html += `
+            // Add nested contents row
+            if (hasContents) {
+                html += `
                 <tr class="nested-table" id="contents-${t.id}">
                     <td colspan="6" class="p-0">
                         <div class="child-table">
@@ -767,18 +1001,18 @@ function renderTranscribes(transcribes, uploadId) {
                     </td>
                 </tr>
             `;
-        }
-    });
-    return html;
-}
+            }
+        });
+        return html;
+    }
 
-function renderContents(contents, transcribeId) {
-    let html = '';
+    function renderContents(contents, transcribeId) {
+        let html = "";
 
-    contents.forEach(c => {
-        const rowClass = c.is_indexed ? 'indexed-row' : '';
+        contents.forEach((c) => {
+            const rowClass = c.is_indexed ? "indexed-row" : "";
 
-        html += `
+            html += `
             <tr class="${rowClass}" data-content-id="${c.id}">
                 <td>
                     <strong>${escapeHtml(c.provider)}</strong> / ${escapeHtml(c.model)}
@@ -793,19 +1027,27 @@ function renderContents(contents, transcribeId) {
                 <td>${formatDate(c.created_at)}</td>
                 <td>
                     <div class="btn-group btn-group-sm">
-                        ${c.status === 'completed' && c.text ? `
+                        ${
+                            c.status === "completed" && c.text
+                                ? `
                             <button class="btn btn-outline-info action-btn" onclick="viewTextById('content', ${c.id})" title="View">
                                 <i class="bi bi-eye"></i>
                             </button>
                             <button class="btn btn-outline-primary action-btn" onclick="downloadContent(${c.id})" title="Download">
                                 <i class="bi bi-download"></i>
                             </button>
-                            ${!c.is_indexed ? `
+                            ${
+                                !c.is_indexed
+                                    ? `
                                 <button class="btn btn-outline-success action-btn" onclick="indexContent(${c.id})" title="Index">
                                     <i class="bi bi-database-add"></i>
                                 </button>
-                            ` : ''}
-                        ` : ''}
+                            `
+                                    : ""
+                            }
+                        `
+                                : ""
+                        }
                         <button class="btn btn-outline-danger action-btn" onclick="deleteContent(${c.id})" title="Delete">
                             <i class="bi bi-trash"></i>
                         </button>
@@ -813,13 +1055,13 @@ function renderContents(contents, transcribeId) {
                 </td>
             </tr>
         `;
-    });
-    return html;
-}
+        });
+        return html;
+    }
 
-function renderStatus(status, progress) {
-    if (status === 'processing') {
-        return `
+    function renderStatus(status, progress) {
+        if (status === "processing") {
+            return `
             <div class="progress-container">
                 <div class="progress" style="height: 20px;">
                     <div class="progress-bar progress-bar-striped progress-bar-animated"
@@ -827,1110 +1069,1357 @@ function renderStatus(status, progress) {
                 </div>
             </div>
         `;
+        }
+        const statusClasses = {
+            pending: "bg-secondary",
+            completed: "bg-success",
+            error: "bg-danger",
+        };
+        return `<span class="badge ${statusClasses[status] || "bg-secondary"}">${status}</span>`;
     }
-    const statusClasses = {
-        'pending': 'bg-secondary',
-        'completed': 'bg-success',
-        'error': 'bg-danger'
-    };
-    return `<span class="badge ${statusClasses[status] || 'bg-secondary'}">${status}</span>`;
-}
 
-function hasIndexedChild(upload) {
-    if (!upload.transcribes) return false;
-    for (const t of upload.transcribes) {
-        if (t.contents) {
-            for (const c of t.contents) {
-                if (c.is_indexed) return true;
+    function hasIndexedChild(upload) {
+        if (!upload.transcribes) return false;
+        for (const t of upload.transcribes) {
+            if (t.contents) {
+                for (const c of t.contents) {
+                    if (c.is_indexed) return true;
+                }
             }
         }
+        return false;
     }
-    return false;
-}
 
-function hasMultipleCompletedTranscribes(upload) {
-    if (!upload.transcribes) return false;
-    const completed = upload.transcribes.filter(t => t.status === 'completed' && t.text);
-    return completed.length > 1;
-}
-
-function hasMultipleCompletedContents(transcribe) {
-    if (!transcribe.contents) return false;
-    const completed = transcribe.contents.filter(c => c.status === 'completed' && c.text);
-    return completed.length > 1;
-}
-
-// Toggle expand/collapse
-function toggleExpand(btn, uploadId) {
-    const row = document.getElementById(`transcribes-${uploadId}`);
-    if (row) {
-        row.classList.toggle('show');
-        btn.classList.toggle('expanded');
+    function hasMultipleCompletedTranscribes(upload) {
+        if (!upload.transcribes) return false;
+        const completed = upload.transcribes.filter(
+            (t) => t.status === "completed" && t.text,
+        );
+        return completed.length > 1;
     }
-}
 
-function toggleTranscribeExpand(btn, transcribeId) {
-    const row = document.getElementById(`contents-${transcribeId}`);
-    if (row) {
-        row.classList.toggle('show');
-        btn.classList.toggle('expanded');
+    function hasMultipleCompletedContents(transcribe) {
+        if (!transcribe.contents) return false;
+        const completed = transcribe.contents.filter(
+            (c) => c.status === "completed" && c.text,
+        );
+        return completed.length > 1;
     }
-}
 
-// Setup event listeners
-function setupEventListeners() {
-    // Upload form
-    document.getElementById('uploadSubmitBtn').addEventListener('click', handleUpload);
-
-    // Lookup media by ID
-    document.getElementById('lookupMediaBtn').addEventListener('click', lookupMediaById);
-
-    // Media ID input: clear other fields and hide preview on change
-    document.getElementById('mediaIdInput').addEventListener('input', function() {
-        if (this.value.trim()) {
-            document.getElementById('fileInput').value = '';
-            document.getElementById('urlInput').value = '';
-            document.getElementById('mediaInfoPreview').style.display = 'none';
+    // Toggle expand/collapse
+    function toggleExpand(btn, uploadId) {
+        const row = document.getElementById(`transcribes-${uploadId}`);
+        if (row) {
+            row.classList.toggle("show");
+            btn.classList.toggle("expanded");
         }
-    });
+    }
 
-    // File input: clear media ID
-    document.getElementById('fileInput').addEventListener('change', function() {
-        if (this.files.length) {
-            document.getElementById('urlInput').value = '';
-            document.getElementById('mediaIdInput').value = '';
-            document.getElementById('mediaInfoPreview').style.display = 'none';
+    function toggleTranscribeExpand(btn, transcribeId) {
+        const row = document.getElementById(`contents-${transcribeId}`);
+        if (row) {
+            row.classList.toggle("show");
+            btn.classList.toggle("expanded");
         }
-    });
+    }
 
-    // URL input: clear media ID
-    document.getElementById('urlInput').addEventListener('input', function() {
-        if (this.value.trim()) {
-            document.getElementById('fileInput').value = '';
-            document.getElementById('mediaIdInput').value = '';
-            document.getElementById('mediaInfoPreview').style.display = 'none';
+    // Setup event listeners
+    function setupEventListeners() {
+        // Upload form
+        document
+            .getElementById("uploadSubmitBtn")
+            .addEventListener("click", handleUpload);
+
+        // Lookup media by ID
+        document
+            .getElementById("lookupMediaBtn")
+            .addEventListener("click", lookupMediaById);
+
+        // Media ID input: clear other fields and hide preview on change
+        document
+            .getElementById("mediaIdInput")
+            .addEventListener("input", function () {
+                if (this.value.trim()) {
+                    document.getElementById("fileInput").value = "";
+                    document.getElementById("urlInput").value = "";
+                    document.getElementById("mediaInfoPreview").style.display =
+                        "none";
+                }
+            });
+
+        // File input: clear media ID
+        document
+            .getElementById("fileInput")
+            .addEventListener("change", function () {
+                if (this.files.length) {
+                    document.getElementById("urlInput").value = "";
+                    document.getElementById("mediaIdInput").value = "";
+                    document.getElementById("mediaInfoPreview").style.display =
+                        "none";
+                }
+            });
+
+        // URL input: clear media ID
+        document
+            .getElementById("urlInput")
+            .addEventListener("input", function () {
+                if (this.value.trim()) {
+                    document.getElementById("fileInput").value = "";
+                    document.getElementById("mediaIdInput").value = "";
+                    document.getElementById("mediaInfoPreview").style.display =
+                        "none";
+                }
+            });
+
+        // Transcribe form
+        document
+            .getElementById("transcribeProvider")
+            .addEventListener("change", updateTranscribeModels);
+        document
+            .getElementById("transcribeSubmitBtn")
+            .addEventListener("click", handleTranscribe);
+
+        // Wizard provider change listeners
+        document
+            .getElementById("wizardTranscribeProvider")
+            .addEventListener("change", updateWizardTranscribeModels);
+
+        document
+            .getElementById("formatSubmitBtn")
+            .addEventListener("click", handleFormat);
+
+        // Context window slider (only if element exists)
+        const ctxSlider = document.getElementById("formatContextSlider");
+        if (ctxSlider) {
+            ctxSlider.addEventListener("input", updateContextSliderDisplay);
         }
-    });
 
-    // Transcribe form
-    document.getElementById('transcribeProvider').addEventListener('change', updateTranscribeModels);
-    document.getElementById('transcribeSubmitBtn').addEventListener('click', handleTranscribe);
+        // Context preset buttons
+        document.querySelectorAll(".context-preset").forEach((btn) => {
+            btn.addEventListener("click", function () {
+                const value = parseInt(this.dataset.value);
+                const slider = document.getElementById("formatContextSlider");
+                if (!slider) return;
+                const maxVal = parseInt(slider.max);
+                if (value <= maxVal) {
+                    slider.value = value;
+                    updateContextSliderDisplay();
+                    // Highlight the selected preset
+                    document
+                        .querySelectorAll(".context-preset")
+                        .forEach((b) => b.classList.remove("active"));
+                    this.classList.add("active");
+                }
+            });
+        });
 
-    // Format form
-    document.getElementById('formatProvider').addEventListener('change', updateFormatModels);
-    // Wizard provider change listeners
-    document.getElementById('wizardTranscribeProvider').addEventListener('change', updateWizardTranscribeModels);
-    document.getElementById('wizardFormatProvider').addEventListener('change', updateWizardFormatModels);
+        // Refresh button
+        document
+            .getElementById("refreshBtn")
+            .addEventListener("click", loadUploads);
 
-    document.getElementById('formatSubmitBtn').addEventListener('click', handleFormat);
+        // Search
+        document
+            .getElementById("searchBtn")
+            .addEventListener("click", handleSearch);
+        document
+            .getElementById("searchInput")
+            .addEventListener("keypress", function (e) {
+                if (e.key === "Enter") handleSearch();
+            });
+        document
+            .getElementById("clearSearch")
+            .addEventListener("click", function () {
+                document.getElementById("searchResults").style.display = "none";
+                document.getElementById("searchInput").value = "";
+            });
+    }
 
-    // Context window slider
-    document.getElementById('formatContextSlider').addEventListener('input', updateContextSliderDisplay);
+    // Update model dropdowns
+    function updateTranscribeModels() {
+        const providerSelect = document.getElementById("transcribeProvider");
+        const provider = providerSelect.value;
+        const modelSelect = document.getElementById("transcribeModel");
+        const models = providersConfig.transcribe?.[provider]?.models || [];
 
-    // Context preset buttons
-    document.querySelectorAll('.context-preset').forEach(btn => {
-        btn.addEventListener('click', function() {
-            const value = parseInt(this.dataset.value);
-            const slider = document.getElementById('formatContextSlider');
-            const maxVal = parseInt(slider.max);
-            if (value <= maxVal) {
-                slider.value = value;
+        modelSelect.innerHTML = models
+            .map(
+                (m) =>
+                    `<option value="${m}">${m}${getModelDescription(provider, m)}</option>`,
+            )
+            .join("");
+
+        // Select last used model for this provider if available
+        const savedModel = userPreferences.transcribe?.model;
+        const savedProvider = userPreferences.transcribe?.provider;
+        if (
+            savedProvider === provider &&
+            savedModel &&
+            models.includes(savedModel)
+        ) {
+            modelSelect.value = savedModel;
+        }
+    }
+
+    function updateFormatModels() {
+        const modelSelect = document.getElementById("formatModel");
+        const savedModel = userPreferences.format?.model_id;
+        modelSelect.innerHTML =
+            '<option value="">Select a format model...</option>';
+        // Load format models
+        fetch("/api/config/format_models")
+            .then((r) => r.json())
+            .then((data) => {
+                for (const provider in data) {
+                    const models = data[provider];
+                    if (models.length > 0) {
+                        const optgroup = document.createElement("optgroup");
+                        optgroup.label = provider
+                            .replace(/-/g, " ")
+                            .replace(/\b\w/g, (c) => c.toUpperCase());
+                        models.forEach((m) => {
+                            const opt = document.createElement("option");
+                            opt.value = m.id;
+                            opt.textContent = m.alias + " (" + m.name + ")";
+                            optgroup.appendChild(opt);
+                        });
+                        modelSelect.appendChild(optgroup);
+                    }
+                }
+                // Restore saved selection
+                if (savedModel) {
+                    for (const opt of modelSelect.options) {
+                        if (opt.value == savedModel) {
+                            opt.selected = true;
+                            break;
+                        }
+                    }
+                }
+                // Save preference on change
+                modelSelect.onchange = saveFormatPreferences;
+            })
+            .catch((e) => console.error("Error loading format models:", e));
+    }
+
+    function formatTokenCount(tokens) {
+        if (tokens >= 1000000) return (tokens / 1000000).toFixed(1) + "M";
+        if (tokens >= 1000) return Math.round(tokens / 1000) + "K";
+        return tokens.toString();
+    }
+
+    function updateContextSliderDisplay() {
+        const slider = document.getElementById("formatContextSlider");
+        if (!slider) return;
+        const display = document.getElementById("contextWindowDisplay");
+        const selectedDisplay = document.getElementById("selectedContextDisplay");
+        const value = parseInt(slider.value);
+
+        if (display) display.textContent = formatTokenCount(value);
+        if (selectedDisplay) selectedDisplay.textContent = value.toLocaleString() + " tokens";
+
+        updateContextUsageBar();
+    }
+
+    function updateModelContextInfo() {
+        const modelSelect = document.getElementById("formatModel");
+        const selectedOption = modelSelect.options[modelSelect.selectedIndex];
+        const modelContext = parseInt(selectedOption?.dataset?.context) || 0;
+        const modelContextDisplay = document.getElementById("modelContextDisplay");
+        const sliderMaxLabel = document.getElementById("sliderMaxLabel");
+
+        if (modelContextDisplay) {
+            modelContextDisplay.textContent =
+                modelContext > 0 ? modelContext.toLocaleString() + " tokens" : "Unknown";
+        }
+
+        // Update slider max based on model context
+        const slider = document.getElementById("formatContextSlider");
+        if (!slider) return;
+        if (modelContext > 0) {
+            slider.max = modelContext;
+            if (sliderMaxLabel) sliderMaxLabel.textContent = formatTokenCount(modelContext);
+            if (parseInt(slider.value) > modelContext) {
+                slider.value = modelContext;
                 updateContextSliderDisplay();
-                // Highlight the selected preset
-                document.querySelectorAll('.context-preset').forEach(b => b.classList.remove('active'));
-                this.classList.add('active');
             }
-        });
-    });
-
-    // Refresh button
-    document.getElementById('refreshBtn').addEventListener('click', loadUploads);
-
-    // Search
-    document.getElementById('searchBtn').addEventListener('click', handleSearch);
-    document.getElementById('searchInput').addEventListener('keypress', function(e) {
-        if (e.key === 'Enter') handleSearch();
-    });
-    document.getElementById('clearSearch').addEventListener('click', function() {
-        document.getElementById('searchResults').style.display = 'none';
-        document.getElementById('searchInput').value = '';
-    });
-}
-
-// Update model dropdowns
-function updateTranscribeModels() {
-    const providerSelect = document.getElementById('transcribeProvider');
-    const provider = providerSelect.value;
-    const modelSelect = document.getElementById('transcribeModel');
-    const models = providersConfig.transcribe?.[provider]?.models || [];
-
-    modelSelect.innerHTML = models.map(m =>
-        `<option value="${m}">${m}${getModelDescription(provider, m)}</option>`
-    ).join('');
-
-    // Select last used model for this provider if available
-    const savedModel = userPreferences.transcribe?.model;
-    const savedProvider = userPreferences.transcribe?.provider;
-    if (savedProvider === provider && savedModel && models.includes(savedModel)) {
-        modelSelect.value = savedModel;
-    }
-}
-
-function updateFormatModels() {
-    const provider = document.getElementById('formatProvider').value;
-    const modelSelect = document.getElementById('formatModel');
-    const models = providersConfig.format?.[provider]?.models || [];
-    const modelsInfo = providersConfig.format?.[provider]?.models_info || [];
-
-    if (models.length === 0 && ['lmstudio', 'ollama', 'vllm', 'llama'].includes(provider)) {
-        modelSelect.innerHTML = '<option value="">Loading models...</option>';
-    } else {
-        modelSelect.innerHTML = models.map(m => {
-            const info = modelsInfo.find(i => i.id === m);
-            const contextStr = info ? ` (${formatTokenCount(info.context_length)})` : '';
-            // Add price for Claude models
-            let displayName = m;
-            let priceStr = '';
-            if (provider === 'anthropic' && providersConfig.claude_models?.[m]) {
-                const claudeInfo = providersConfig.claude_models[m];
-                displayName = claudeInfo.name;
-                priceStr = ` (${claudeInfo.input}$/${claudeInfo.output}$)`;
-            }
-            return `<option value="${m}">${displayName}${priceStr}${contextStr}</option>`;
-        }).join('');
-    }
-
-    // Select last used model for this provider if available
-    const savedModel = userPreferences.format?.model;
-    const savedProvider = userPreferences.format?.provider;
-    if (savedProvider === provider && savedModel && models.includes(savedModel)) {
-        modelSelect.value = savedModel;
-    }
-}
-
-function formatTokenCount(tokens) {
-    if (tokens >= 1000000) return (tokens / 1000000).toFixed(1) + 'M';
-    if (tokens >= 1000) return Math.round(tokens / 1000) + 'K';
-    return tokens.toString();
-}
-
-function updateContextSliderDisplay() {
-    const slider = document.getElementById('formatContextSlider');
-    const display = document.getElementById('contextWindowDisplay');
-    const selectedDisplay = document.getElementById('selectedContextDisplay');
-    const value = parseInt(slider.value);
-
-    display.textContent = formatTokenCount(value);
-    selectedDisplay.textContent = value.toLocaleString() + ' tokens';
-
-    updateContextUsageBar();
-}
-
-function updateModelContextInfo() {
-    const modelSelect = document.getElementById('formatModel');
-    const selectedOption = modelSelect.options[modelSelect.selectedIndex];
-    const modelContext = parseInt(selectedOption?.dataset?.context) || 0;
-    const modelContextDisplay = document.getElementById('modelContextDisplay');
-    const sliderMaxLabel = document.getElementById('sliderMaxLabel');
-
-    if (modelContext > 0) {
-        modelContextDisplay.textContent = modelContext.toLocaleString() + ' tokens';
-    } else {
-        modelContextDisplay.textContent = 'Unknown';
-    }
-
-    // Update slider max based on model context
-    const slider = document.getElementById('formatContextSlider');
-    if (modelContext > 0) {
-        slider.max = modelContext;
-        // Update the max label to show the actual max
-        sliderMaxLabel.textContent = formatTokenCount(modelContext);
-        // If current value exceeds model max, adjust it
-        if (parseInt(slider.value) > modelContext) {
-            slider.value = modelContext;
-            updateContextSliderDisplay();
-        }
-    } else {
-        // Default to 128K if no model context info
-        slider.max = 131072;
-        sliderMaxLabel.textContent = '128K';
-    }
-
-    updateContextUsageBar();
-}
-
-function updateContextUsageBar() {
-    const slider = document.getElementById('formatContextSlider');
-    const modelSelect = document.getElementById('formatModel');
-    const selectedOption = modelSelect.options[modelSelect.selectedIndex];
-    const modelContext = parseInt(selectedOption?.dataset?.context) || parseInt(slider.max);
-    const selectedContext = parseInt(slider.value);
-
-    const usageBar = document.getElementById('contextUsageBar');
-    const percentage = modelContext > 0 ? (selectedContext / modelContext) * 100 : 50;
-    usageBar.style.width = percentage + '%';
-
-    // Color based on usage
-    if (percentage > 80) {
-        usageBar.className = 'progress-bar bg-warning';
-    } else {
-        usageBar.className = 'progress-bar bg-primary';
-    }
-}
-
-function getModelDescription(provider, model) {
-    const descriptions = {
-        'tiny': ' (Fastest, less accurate)',
-        'base': ' (Fast, good accuracy)',
-        'small': ' (Balanced)',
-        'medium': ' (Slower, better accuracy)',
-        'large': ' (Slowest, best accuracy)',
-        'large-v2': ' (Best accuracy v2)',
-        'large-v3': ' (Best accuracy v3)'
-    };
-    return descriptions[model] || '';
-}
-
-// Look up media by ID from Goswami database
-async function lookupMediaById() {
-    const mediaIdInput = document.getElementById('mediaIdInput');
-    const mediaId = parseInt(mediaIdInput.value);
-
-    if (!mediaId || mediaId < 1) {
-        alert('Please enter a valid media ID');
-        return;
-    }
-
-    const preview = document.getElementById('mediaInfoPreview');
-    const lookupBtn = document.getElementById('lookupMediaBtn');
-
-    try {
-        lookupBtn.disabled = true;
-        lookupBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
-
-        const response = await fetch(`/api/goswami/media/${mediaId}`);
-
-        if (!response.ok) {
-            const error = await response.json();
-            throw new Error(error.error || 'Lookup failed');
-        }
-
-        const media = await response.json();
-
-        document.getElementById('mediaPreviewTitle').textContent = media.title || '(no title)';
-        document.getElementById('mediaPreviewDate').textContent = media.occurrence_date ? media.occurrence_date.split('T')[0] : '';
-        document.getElementById('mediaPreviewLang').textContent = media.language || '';
-        document.getElementById('mediaPreviewPath').textContent = media.file_url || '';
-
-        const statusBadge = document.getElementById('mediaPreviewStatus');
-        if (media.file_exists) {
-            statusBadge.textContent = 'File exists';
-            statusBadge.className = 'badge bg-success';
         } else {
-            statusBadge.textContent = 'File NOT found';
-            statusBadge.className = 'badge bg-danger';
+            slider.max = 131072;
+            if (sliderMaxLabel) sliderMaxLabel.textContent = "128K";
         }
 
-        if (media.transcribe_status) {
-            statusBadge.textContent += ` • ${media.transcribe_status}`;
-        }
-
-        preview.style.display = 'block';
-
-    } catch (error) {
-        preview.style.display = 'none';
-        alert('Error: ' + error.message);
-    } finally {
-        lookupBtn.disabled = false;
-        lookupBtn.innerHTML = '<i class="bi bi-search"></i>';
-    }
-}
-
-// Handle upload
-async function handleUpload() {
-    const fileInput = document.getElementById('fileInput');
-    const urlInput = document.getElementById('urlInput');
-    const mediaIdInput = document.getElementById('mediaIdInput');
-
-    if (!fileInput.files[0] && !urlInput.value && !mediaIdInput.value) {
-        alert('Please select a file, enter a URL, or provide a media ID');
-        return;
+        updateContextUsageBar();
     }
 
-    try {
-        showProgress('Uploading...', 'Preparing your file...');
+    function updateContextUsageBar() {
+        const slider = document.getElementById("formatContextSlider");
+        if (!slider) return;
+        const modelSelect = document.getElementById("formatModel");
+        const selectedOption = modelSelect.options[modelSelect.selectedIndex];
+        const modelContext =
+            parseInt(selectedOption?.dataset?.context) || parseInt(slider.max);
+        const selectedContext = parseInt(slider.value);
 
-        let response;
+        const usageBar = document.getElementById("contextUsageBar");
+        if (!usageBar) return;
+        const percentage =
+            modelContext > 0 ? (selectedContext / modelContext) * 100 : 50;
+        usageBar.style.width = percentage + "%";
 
-        if (mediaIdInput.value) {
-            // Upload by media ID
-            response = await fetch('/api/uploads/by-id', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({media_id: parseInt(mediaIdInput.value)})
-            });
+        // Color based on usage
+        if (percentage > 80) {
+            usageBar.className = "progress-bar bg-warning";
         } else {
-            // Upload by file or URL
-            const formData = new FormData();
-            if (fileInput.files[0]) {
-                formData.append('file', fileInput.files[0]);
-            } else {
-                formData.append('url', urlInput.value);
-            }
-
-            response = await fetch('/api/uploads', {
-                method: 'POST',
-                body: formData
-            });
+            usageBar.className = "progress-bar bg-primary";
         }
-
-        if (!response.ok) {
-            let errorMsg = 'Upload failed';
-            try {
-                const error = await response.json();
-                errorMsg = error.error || error.detail || 'Upload failed';
-            } catch(e) {
-                errorMsg = `Server returned ${response.status}: ${response.statusText}`;
-            }
-            throw new Error(errorMsg);
-        }
-
-        hideProgress();
-        const uploadModal = bootstrap.Modal.getInstance(document.getElementById('uploadModal'));
-        if (uploadModal) uploadModal.hide();
-        document.getElementById('uploadForm').reset();
-        document.getElementById('mediaInfoPreview').style.display = 'none';
-        loadUploads();
-
-    } catch (error) {
-        hideProgress();
-        // Show error in progress modal briefly so user can read it
-        document.getElementById('progressModalTitle').textContent = 'Upload Failed';
-        document.getElementById('progressStatus').textContent = error.message || 'Unknown error';
-        updateProgressBar(0);
-        showProgress('Upload Failed', error.message || 'Unknown error');
-        // Auto-close after 8 seconds
-        window._progressPollInterval = setTimeout(() => { hideProgress(); }, 8000);
-    }
-}
-
-// Open transcribe modal
-function openTranscribeModal(uploadId) {
-    document.getElementById('transcribeUploadId').value = uploadId;
-
-    // Apply saved provider preference
-    const providerSelect = document.getElementById('transcribeProvider');
-    if (userPreferences.transcribe?.provider) {
-        providerSelect.value = userPreferences.transcribe.provider;
     }
 
-    updateTranscribeModels();
-    new bootstrap.Modal(document.getElementById('transcribeModal')).show();
-}
-
-// Handle transcription
-async function handleTranscribe() {
-    const uploadId = document.getElementById('transcribeUploadId').value;
-    const provider = document.getElementById('transcribeProvider').value;
-    const model = document.getElementById('transcribeModel').value;
-
-    // Save preferences
-    saveTranscribePreferences(provider, model);
-
-    try {
-        const response = await fetch('/api/transcribe', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({upload_id: parseInt(uploadId), provider, model})
-        });
-
-        if (!response.ok) {
-            let errorMsg = 'Transcription failed';
-            try {
-                const error = await response.json();
-                errorMsg = error.error || error.detail || 'Transcription failed';
-            } catch(e) {
-                errorMsg = `Server returned ${response.status}: ${response.statusText}`;
-            }
-            throw new Error(errorMsg);
-        }
-
-        const result = await response.json();
-        const transModal = bootstrap.Modal.getInstance(document.getElementById('transcribeModal'));
-        if (transModal) transModal.hide();
-
-        // Show progress modal and poll for status
-        showTranscriptionProgress(result.id);
-
-    } catch (error) {
-        hideProgress();
-        document.getElementById('progressModalTitle').textContent = 'Transcription Failed';
-        document.getElementById('progressStatus').textContent = error.message || 'Unknown error';
-        showProgress('Transcription Failed', error.message || 'Unknown error');
-        window._progressPollInterval = setTimeout(() => { hideProgress(); }, 10000);
-    }
-}
-
-// Save transcribe preferences
-async function saveTranscribePreferences(provider, model) {
-    try {
-        await fetch('/api/config/preferences/transcribe', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({provider, model})
-        });
-        // Update local state
-        userPreferences.transcribe = {provider, model};
-    } catch (error) {
-        console.error('Error saving transcribe preferences:', error);
-    }
-}
-
-// Show transcription progress
-async function showTranscriptionProgress(transcribeId) {
-    showProgress('Transcribing...', 'This may take several minutes...');
-
-    // 2-hour timeout for transcription
-    const timeoutMs = 2 * 60 * 60 * 1000;
-    const timeoutHandle = setTimeout(() => {
-        if (window._progressPollInterval) clearInterval(window._progressPollInterval);
-        hideProgress();
-        document.getElementById('progressModalTitle').textContent = 'Transcription Timed Out';
-        document.getElementById('progressStatus').textContent = 'Transcription exceeded 2 hour limit. The server may be overloaded.';
-        showProgress('Transcription Timed Out', 'Transcription exceeded 2 hour limit. The server may be overloaded.');
-        window._progressPollInterval = setTimeout(() => { hideProgress(); }, 10000);
-    }, timeoutMs);
-
-    const transcribeStart = Date.now();
-    let progressKnown = false;  // becomes true once we see progress > 0
-
-    window._progressPollInterval = setInterval(async () => {
-        try {
-            const response = await fetch(`/api/transcribe/${transcribeId}/status`);
-            const status = await response.json();
-            const pct = status.progress || 0;
-
-            if (pct > 0 && pct < 100) progressKnown = true;
-
-            if (progressKnown) {
-                updateProgressBar(pct);
-                document.getElementById('progressStatus').textContent =
-                    `Status: ${status.status} - ${Math.round(pct)}%`;
-            } else {
-                // Progress not available from this provider (e.g. Parakeet) — show elapsed time
-                const elapsed = Math.floor((Date.now() - transcribeStart) / 1000);
-                const t = elapsed >= 60 ? Math.floor(elapsed/60) + 'm ' + (elapsed%60) + 's' : elapsed + 's';
-                updateProgressBar(0);
-                document.getElementById('progressStatus').textContent =
-                    `Transcribing... ${t} elapsed (progress % N/A for this model)`;
-            }
-
-            if (status.status === 'completed' || status.status === 'error') {
-                clearTimeout(timeoutHandle);
-                clearInterval(window._progressPollInterval);
-                window._progressPollInterval = null;
-                hideProgress();
-                loadUploads();
-
-                if (status.status === 'error') {
-                    const errMsg = status.error_message || 'Unknown error';
-                    document.getElementById('progressModalTitle').textContent = 'Transcription Error';
-                    document.getElementById('progressStatus').textContent = errMsg;
-                    showProgress('Transcription Error', errMsg);
-                    window._progressPollInterval = setTimeout(() => { hideProgress(); }, 10000);
-                }
-            }
-        } catch (error) {
-            clearTimeout(timeoutHandle);
-            clearInterval(window._progressPollInterval);
-            window._progressPollInterval = null;
-            hideProgress();
-            document.getElementById('progressModalTitle').textContent = 'Status Check Failed';
-            document.getElementById('progressStatus').textContent = error.message || 'Could not reach server';
-            showProgress('Status Check Failed', error.message || 'Could not reach server');
-            window._progressPollInterval = setTimeout(() => { hideProgress(); }, 10000);
-        }
-    }, 2000);
-}
-
-// Check transcription status
-async function checkTranscriptionStatus(transcribeId) {
-    showTranscriptionProgress(transcribeId);
-}
-
-// Open format modal
-function openFormatModal(transcribeId) {
-    document.getElementById('formatTranscribeId').value = transcribeId;
-
-    // Apply saved provider preference
-    const providerSelect = document.getElementById('formatProvider');
-    if (userPreferences.format?.provider) {
-        providerSelect.value = userPreferences.format.provider;
+    function getModelDescription(provider, model) {
+        const descriptions = {
+            tiny: " (Fastest, less accurate)",
+            base: " (Fast, good accuracy)",
+            small: " (Balanced)",
+            medium: " (Slower, better accuracy)",
+            large: " (Slowest, best accuracy)",
+            "large-v2": " (Best accuracy v2)",
+            "large-v3": " (Best accuracy v3)",
+        };
+        return descriptions[model] || "";
     }
 
-    updateFormatModels();
-    new bootstrap.Modal(document.getElementById('formatModal')).show();
-}
+    // Look up media by ID from Goswami database
+    async function lookupMediaById() {
+        const mediaIdInput = document.getElementById("mediaIdInput");
+        const mediaId = parseInt(mediaIdInput.value);
 
-// Handle formatting
-async function handleFormat() {
-    const transcribeId = document.getElementById('formatTranscribeId').value;
-    const provider = document.getElementById('formatProvider').value;
-    const model = document.getElementById('formatModel').value;
-
-    // Save preferences
-    saveFormatPreferences(provider, model);
-
-    // Build request body
-    const requestBody = {transcribe_id: parseInt(transcribeId), provider, model};
-
-    try {
-        const response = await fetch('/api/format', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify(requestBody)
-        });
-
-        if (!response.ok) {
-            let errorMsg = 'Formatting failed';
-            try {
-                const error = await response.json();
-                errorMsg = error.error || error.detail || 'Formatting failed';
-            } catch(e) {
-                errorMsg = `Server returned ${response.status}: ${response.statusText}`;
-            }
-            throw new Error(errorMsg);
-        }
-
-        const result = await response.json();
-        const fmtModal = bootstrap.Modal.getInstance(document.getElementById('formatModal'));
-        if (fmtModal) fmtModal.hide();
-
-        // Show formatting progress
-        showFormatProgress(result.id);
-
-    } catch (error) {
-        hideProgress();
-        document.getElementById('progressModalTitle').textContent = 'Formatting Failed';
-        document.getElementById('progressStatus').textContent = error.message || 'Unknown error';
-        showProgress('Formatting Failed', error.message || 'Unknown error');
-        window._progressPollInterval = setTimeout(() => { hideProgress(); }, 10000);
-    }
-}
-
-// Save format preferences
-async function saveFormatPreferences(provider, model) {
-    try {
-        await fetch('/api/config/preferences/format', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({provider, model})
-        });
-        // Update local state
-        userPreferences.format = {provider, model};
-    } catch (error) {
-        console.error('Error saving format preferences:', error);
-    }
-}
-
-// Show format progress
-async function showFormatProgress(contentId) {
-    showProgress('Formatting...', 'Processing with LLM...');
-    const startTime = Date.now();
-
-    // 1-hour timeout for formatting
-    const timeoutMs = 60 * 60 * 1000;
-    const timeoutHandle = setTimeout(() => {
-        if (window._progressPollInterval) clearInterval(window._progressPollInterval);
-        hideProgress();
-        document.getElementById('progressModalTitle').textContent = 'Formatting Timed Out';
-        document.getElementById('progressStatus').textContent = 'Formatting exceeded 1 hour limit. The server may be overloaded.';
-        showProgress('Formatting Timed Out', 'Formatting exceeded 1 hour limit. The server may be overloaded.');
-        window._progressPollInterval = setTimeout(() => { hideProgress(); }, 10000);
-    }, timeoutMs);
-
-    window._progressPollInterval = setInterval(async () => {
-        try {
-            const response = await fetch(`/api/format/${contentId}/status`);
-            const status = await response.json();
-
-            if (status.status === 'completed' || status.status === 'error') {
-                clearTimeout(timeoutHandle);
-                clearInterval(window._progressPollInterval);
-                window._progressPollInterval = null;
-                updateProgressBar(100);
-                hideProgress();
-                loadUploads();
-
-                if (status.status === 'error') {
-                    const errMsg = status.error_message || 'Unknown error';
-                    document.getElementById('progressModalTitle').textContent = 'Formatting Error';
-                    document.getElementById('progressStatus').textContent = errMsg;
-                    showProgress('Formatting Error', errMsg);
-                    window._progressPollInterval = setTimeout(() => { hideProgress(); }, 10000);
-                }
-            } else if (status.status === 'processing') {
-                const progress = status.progress || 0;
-                const elapsed = Math.floor((Date.now() - startTime) / 1000);
-                const elapsedStr = elapsed >= 60
-                    ? Math.floor(elapsed/60) + 'm ' + (elapsed%60) + 's'
-                    : elapsed + 's';
-
-                if (progress > 0 && progress < 100) {
-                    // Progress available (e.g. from LLM streaming)
-                    updateProgressBar(progress);
-                    document.getElementById('progressStatus').textContent =
-                        `Formatting with LLM... ${Math.round(progress)}% (${elapsedStr})`;
-                } else {
-                    // Progress N/A — show elapsed time instead
-                    updateProgressBar(0);
-                    document.getElementById('progressStatus').textContent =
-                        `Formatting with LLM... ${elapsedStr} elapsed (progress N/A)`;
-                }
-            }
-        } catch (error) {
-            clearTimeout(timeoutHandle);
-            clearInterval(window._progressPollInterval);
-            window._progressPollInterval = null;
-            hideProgress();
-            document.getElementById('progressModalTitle').textContent = 'Status Check Failed';
-            document.getElementById('progressStatus').textContent = error.message || 'Could not reach server';
-            showProgress('Status Check Failed', error.message || 'Could not reach server');
-            window._progressPollInterval = setTimeout(() => { hideProgress(); }, 10000);
-        }
-    }, 2000);
-}
-
-// Index content
-async function indexContent(contentId) {
-    try {
-        showProgress('Indexing...', 'Adding to vector database...');
-
-        const response = await fetch('/api/index', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({content_id: contentId})
-        });
-
-        hideProgress();
-
-        if (!response.ok) {
-            let errorMsg = 'Indexing failed';
-            try {
-                const error = await response.json();
-                errorMsg = error.error || error.detail || 'Indexing failed';
-            } catch(e) {
-                errorMsg = `Server returned ${response.status}: ${response.statusText}`;
-            }
-            throw new Error(errorMsg);
-        }
-
-        loadUploads();
-
-    } catch (error) {
-        hideProgress();
-        document.getElementById('progressModalTitle').textContent = 'Indexing Failed';
-        document.getElementById('progressStatus').textContent = error.message || 'Unknown error';
-        showProgress('Indexing Failed', error.message || 'Unknown error');
-        window._progressPollInterval = setTimeout(() => { hideProgress(); }, 8000);
-    }
-}
-
-// Remove index
-async function removeIndex(uploadId) {
-    if (!confirm('Remove this upload from the search index?')) return;
-
-    try {
-        const response = await fetch(`/api/index/${uploadId}`, {method: 'DELETE'});
-
-        if (!response.ok) {
-            const error = await response.json();
-            throw new Error(error.error || 'Failed to remove index');
-        }
-
-        loadUploads();
-
-    } catch (error) {
-        document.getElementById('progressModalTitle').textContent = 'Remove Index Failed';
-        document.getElementById('progressStatus').textContent = error.message || 'Unknown error';
-        showProgress('Remove Index Failed', error.message || 'Unknown error');
-        window._progressPollInterval = setTimeout(() => { hideProgress(); }, 8000);
-    }
-}
-
-// Delete operations
-async function deleteUpload(uploadId) {
-    if (!confirm('Delete this upload and all related data?')) return;
-
-    try {
-        const response = await fetch(`/api/uploads/${uploadId}`, {method: 'DELETE'});
-
-        if (!response.ok) {
-            const error = await response.json();
-            throw new Error(error.error || 'Delete failed');
-        }
-
-        loadUploads();
-
-    } catch (error) {
-        alert('Error: ' + error.message);
-    }
-}
-
-async function deleteTranscription(transcribeId) {
-    if (!confirm('Delete this transcription and all formatted content?')) return;
-
-    try {
-        const response = await fetch(`/api/transcribe/${transcribeId}`, {method: 'DELETE'});
-
-        if (!response.ok) {
-            const error = await response.json();
-            throw new Error(error.error || 'Delete failed');
-        }
-
-        loadUploads();
-
-    } catch (error) {
-        alert('Error: ' + error.message);
-    }
-}
-
-async function deleteContent(contentId) {
-    if (!confirm('Delete this formatted content?')) return;
-
-    try {
-        const response = await fetch(`/api/format/${contentId}`, {method: 'DELETE'});
-
-        if (!response.ok) {
-            const error = await response.json();
-            throw new Error(error.error || 'Delete failed');
-        }
-
-        loadUploads();
-
-    } catch (error) {
-        alert('Error: ' + error.message);
-    }
-}
-
-// View text
-function viewText(title, text) {
-    document.getElementById('viewTextTitle').textContent = title;
-    document.getElementById('viewTextContent').textContent = text;
-    new bootstrap.Modal(document.getElementById('viewTextModal')).show();
-}
-
-// View text by fetching from API (avoids JS escaping issues)
-async function viewTextById(type, id) {
-    try {
-        let response;
-        let title;
-        if (type === 'transcribe') {
-            response = await fetch(`/api/transcribe/${id}/status`);
-            title = 'Transcription';
-        } else {
-            response = await fetch(`/api/format/${id}/status`);
-            title = 'Formatted Content';
-        }
-
-        if (!response.ok) throw new Error('Failed to load text');
-
-        const data = await response.json();
-        document.getElementById('viewTextTitle').textContent = title;
-        document.getElementById('viewTextContent').textContent = data.text || 'No text available';
-        new bootstrap.Modal(document.getElementById('viewTextModal')).show();
-    } catch (error) {
-        alert('Error loading text: ' + error.message);
-    }
-}
-
-// Download content as .txt file
-async function downloadContent(contentId) {
-    try {
-        const response = await fetch(`/api/format/${contentId}/status`);
-        if (!response.ok) throw new Error('Failed to load content');
-
-        const data = await response.json();
-        if (!data.text) {
-            alert('No text available to download');
+        if (!mediaId || mediaId < 1) {
+            alert("Please enter a valid media ID");
             return;
         }
 
-        // Create a blob with the text content
-        const blob = new Blob([data.text], { type: 'text/plain;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
+        const preview = document.getElementById("mediaInfoPreview");
+        const lookupBtn = document.getElementById("lookupMediaBtn");
 
-        // Create download link and trigger download
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `formatted_content_${contentId}.txt`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-    } catch (error) {
-        alert('Error downloading content: ' + error.message);
+        try {
+            lookupBtn.disabled = true;
+            lookupBtn.innerHTML =
+                '<span class="spinner-border spinner-border-sm"></span>';
+
+            const response = await fetch(`/api/goswami/media/${mediaId}`);
+
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.error || "Lookup failed");
+            }
+
+            const media = await response.json();
+
+            document.getElementById("mediaPreviewTitle").textContent =
+                media.title || "(no title)";
+            document.getElementById("mediaPreviewDate").textContent =
+                media.occurrence_date
+                    ? media.occurrence_date.split("T")[0]
+                    : "";
+            document.getElementById("mediaPreviewLang").textContent =
+                media.language || "";
+            document.getElementById("mediaPreviewPath").textContent =
+                media.file_url || "";
+
+            const statusBadge = document.getElementById("mediaPreviewStatus");
+            if (media.file_exists) {
+                statusBadge.textContent = "File exists";
+                statusBadge.className = "badge bg-success";
+            } else {
+                statusBadge.textContent = "File NOT found";
+                statusBadge.className = "badge bg-danger";
+            }
+
+            if (media.transcribe_status) {
+                statusBadge.textContent += ` • ${media.transcribe_status}`;
+            }
+
+            preview.style.display = "block";
+        } catch (error) {
+            preview.style.display = "none";
+            alert("Error: " + error.message);
+        } finally {
+            lookupBtn.disabled = false;
+            lookupBtn.innerHTML = '<i class="bi bi-search"></i>';
+        }
     }
-}
 
-// Search
-async function handleSearch() {
-    const query = document.getElementById('searchInput').value.trim();
-    if (!query) return;
+    // Handle upload
+    async function handleUpload() {
+        const fileInput = document.getElementById("fileInput");
+        const urlInput = document.getElementById("urlInput");
+        const mediaIdInput = document.getElementById("mediaIdInput");
 
-    try {
-        const response = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
-        const results = await response.json();
+        if (!fileInput.files[0] && !urlInput.value && !mediaIdInput.value) {
+            alert("Please select a file, enter a URL, or provide a media ID");
+            return;
+        }
 
-        const resultsDiv = document.getElementById('searchResults');
-        const resultsBody = document.getElementById('searchResultsBody');
+        try {
+            showProgress("Uploading...", "Preparing your file...");
 
-        if (results.length === 0) {
-            resultsBody.innerHTML = '<p class="text-muted">No results found.</p>';
-        } else {
-            resultsBody.innerHTML = results.map(r => `
+            let response;
+
+            if (mediaIdInput.value) {
+                // Upload by media ID
+                response = await fetch("/api/uploads/by-id", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        media_id: parseInt(mediaIdInput.value),
+                    }),
+                });
+            } else {
+                // Upload by file or URL
+                const formData = new FormData();
+                if (fileInput.files[0]) {
+                    formData.append("file", fileInput.files[0]);
+                } else {
+                    formData.append("url", urlInput.value);
+                }
+
+                response = await fetch("/api/uploads", {
+                    method: "POST",
+                    body: formData,
+                });
+            }
+
+            if (!response.ok) {
+                let errorMsg = "Upload failed";
+                try {
+                    const error = await response.json();
+                    errorMsg = error.error || error.detail || "Upload failed";
+                } catch (e) {
+                    errorMsg = `Server returned ${response.status}: ${response.statusText}`;
+                }
+                throw new Error(errorMsg);
+            }
+
+            hideProgress();
+            const uploadModal = bootstrap.Modal.getInstance(
+                document.getElementById("uploadModal"),
+            );
+            if (uploadModal) uploadModal.hide();
+            document.getElementById("uploadForm").reset();
+            document.getElementById("mediaInfoPreview").style.display = "none";
+            loadUploads();
+        } catch (error) {
+            hideProgress();
+            // Show error in progress modal briefly so user can read it
+            document.getElementById("progressModalTitle").textContent =
+                "Upload Failed";
+            document.getElementById("progressStatus").textContent =
+                error.message || "Unknown error";
+            updateProgressBar(0);
+            showProgress("Upload Failed", error.message || "Unknown error");
+            // Auto-close after 8 seconds
+            window._progressPollInterval = setTimeout(() => {
+                hideProgress();
+            }, 8000);
+        }
+    }
+
+    // Open transcribe modal
+    function openTranscribeModal(uploadId) {
+        document.getElementById("transcribeUploadId").value = uploadId;
+
+        // Apply saved provider preference
+        const providerSelect = document.getElementById("transcribeProvider");
+        if (userPreferences.transcribe?.provider) {
+            providerSelect.value = userPreferences.transcribe.provider;
+        }
+
+        updateTranscribeModels();
+        new bootstrap.Modal(document.getElementById("transcribeModal")).show();
+    }
+
+    // Handle transcription
+    async function handleTranscribe() {
+        const uploadId = document.getElementById("transcribeUploadId").value;
+        const provider = document.getElementById("transcribeProvider").value;
+        const model = document.getElementById("transcribeModel").value;
+
+        // Save preferences
+        saveTranscribePreferences(provider, model);
+
+        try {
+            const response = await fetch("/api/transcribe", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    upload_id: parseInt(uploadId),
+                    provider,
+                    model,
+                }),
+            });
+
+            if (!response.ok) {
+                let errorMsg = "Transcription failed";
+                try {
+                    const error = await response.json();
+                    errorMsg =
+                        error.error || error.detail || "Transcription failed";
+                } catch (e) {
+                    errorMsg = `Server returned ${response.status}: ${response.statusText}`;
+                }
+                throw new Error(errorMsg);
+            }
+
+            const result = await response.json();
+            const transModal = bootstrap.Modal.getInstance(
+                document.getElementById("transcribeModal"),
+            );
+            if (transModal) transModal.hide();
+
+            // Show progress modal and poll for status
+            showTranscriptionProgress(result.id);
+        } catch (error) {
+            hideProgress();
+            document.getElementById("progressModalTitle").textContent =
+                "Transcription Failed";
+            document.getElementById("progressStatus").textContent =
+                error.message || "Unknown error";
+            showProgress(
+                "Transcription Failed",
+                error.message || "Unknown error",
+            );
+            window._progressPollInterval = setTimeout(() => {
+                hideProgress();
+            }, 10000);
+        }
+    }
+
+    // Save transcribe preferences
+    async function saveTranscribePreferences(provider, model) {
+        try {
+            await fetch("/api/config/preferences/transcribe", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ provider, model }),
+            });
+            // Update local state
+            userPreferences.transcribe = { provider, model };
+        } catch (error) {
+            console.error("Error saving transcribe preferences:", error);
+        }
+    }
+
+    // Show transcription progress
+    async function showTranscriptionProgress(transcribeId) {
+        showProgress("Transcribing...", "This may take several minutes...");
+
+        // 2-hour timeout for transcription
+        const timeoutMs = 2 * 60 * 60 * 1000;
+        const timeoutHandle = setTimeout(() => {
+            if (window._progressPollInterval)
+                clearInterval(window._progressPollInterval);
+            hideProgress();
+            document.getElementById("progressModalTitle").textContent =
+                "Transcription Timed Out";
+            document.getElementById("progressStatus").textContent =
+                "Transcription exceeded 2 hour limit. The server may be overloaded.";
+            showProgress(
+                "Transcription Timed Out",
+                "Transcription exceeded 2 hour limit. The server may be overloaded.",
+            );
+            window._progressPollInterval = setTimeout(() => {
+                hideProgress();
+            }, 10000);
+        }, timeoutMs);
+
+        const transcribeStart = Date.now();
+        let progressKnown = false; // becomes true once we see progress > 0
+
+        window._progressPollInterval = setInterval(async () => {
+            try {
+                const response = await fetch(
+                    `/api/transcribe/${transcribeId}/status`,
+                );
+                const status = await response.json();
+                const pct = status.progress || 0;
+
+                if (pct > 0 && pct < 100) progressKnown = true;
+
+                if (progressKnown) {
+                    updateProgressBar(pct);
+                    document.getElementById("progressStatus").textContent =
+                        `Status: ${status.status} - ${Math.round(pct)}%`;
+                } else {
+                    // Progress not available from this provider (e.g. Parakeet) — show elapsed time
+                    const elapsed = Math.floor(
+                        (Date.now() - transcribeStart) / 1000,
+                    );
+                    const t =
+                        elapsed >= 60
+                            ? Math.floor(elapsed / 60) +
+                              "m " +
+                              (elapsed % 60) +
+                              "s"
+                            : elapsed + "s";
+                    updateProgressBar(0);
+                    document.getElementById("progressStatus").textContent =
+                        `Transcribing... ${t} elapsed (progress % N/A for this model)`;
+                }
+
+                if (
+                    status.status === "completed" ||
+                    status.status === "error"
+                ) {
+                    clearTimeout(timeoutHandle);
+                    clearInterval(window._progressPollInterval);
+                    window._progressPollInterval = null;
+                    hideProgress();
+                    loadUploads();
+
+                    if (status.status === "error") {
+                        const errMsg = status.error_message || "Unknown error";
+                        document.getElementById(
+                            "progressModalTitle",
+                        ).textContent = "Transcription Error";
+                        document.getElementById("progressStatus").textContent =
+                            errMsg;
+                        showProgress("Transcription Error", errMsg);
+                        window._progressPollInterval = setTimeout(() => {
+                            hideProgress();
+                        }, 10000);
+                    }
+                }
+            } catch (error) {
+                clearTimeout(timeoutHandle);
+                clearInterval(window._progressPollInterval);
+                window._progressPollInterval = null;
+                hideProgress();
+                document.getElementById("progressModalTitle").textContent =
+                    "Status Check Failed";
+                document.getElementById("progressStatus").textContent =
+                    error.message || "Could not reach server";
+                showProgress(
+                    "Status Check Failed",
+                    error.message || "Could not reach server",
+                );
+                window._progressPollInterval = setTimeout(() => {
+                    hideProgress();
+                }, 10000);
+            }
+        }, 2000);
+    }
+
+    // Check transcription status
+    async function checkTranscriptionStatus(transcribeId) {
+        showTranscriptionProgress(transcribeId);
+    }
+
+    // Open format modal
+    function openFormatModal(transcribeId) {
+        document.getElementById("formatTranscribeId").value = transcribeId;
+        updateFormatModels();
+        new bootstrap.Modal(document.getElementById("formatModal")).show();
+    }
+
+    // Handle formatting
+    async function handleFormat() {
+        const transcribeId =
+            document.getElementById("formatTranscribeId").value;
+        const modelId = document.getElementById("formatModel").value;
+
+        if (!modelId) {
+            alert("Please select a format model");
+            return;
+        }
+
+        try {
+            const response = await fetch("/api/format", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    transcribe_id: parseInt(transcribeId),
+                    model_id: parseInt(modelId),
+                    dry_run: true,
+                }),
+            });
+
+            if (!response.ok) {
+                let errorMsg = "Formatting failed";
+                try {
+                    const error = await response.json();
+                    errorMsg =
+                        error.error || error.detail || "Formatting failed";
+                } catch (e) {
+                    errorMsg = `Server returned ${response.status}: ${response.statusText}`;
+                }
+                throw new Error(errorMsg);
+            }
+
+            const result = await response.json();
+            const fmtModal = bootstrap.Modal.getInstance(
+                document.getElementById("formatModal"),
+            );
+            if (fmtModal) fmtModal.hide();
+
+            // Show formatting progress
+            showFormatProgress(result.id);
+        } catch (error) {
+            hideProgress();
+            document.getElementById("progressModalTitle").textContent =
+                "Formatting Failed";
+            document.getElementById("progressStatus").textContent =
+                error.message || "Unknown error";
+            showProgress("Formatting Failed", error.message || "Unknown error");
+            window._progressPollInterval = setTimeout(() => {
+                hideProgress();
+            }, 10000);
+        }
+    }
+
+    // Save format preferences
+    async function saveFormatPreferences() {
+        const modelId = document.getElementById("formatModel").value;
+        try {
+            await fetch("/api/config/preferences/format", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ model_id: modelId }),
+            });
+            // Update local state
+            userPreferences.format = { model_id: modelId };
+        } catch (error) {
+            console.error("Error saving format preferences:", error);
+        }
+    }
+
+    // Show format progress with live streaming — no progress bar, just a text area
+    async function showFormatProgress(contentId) {
+        if (progressModalInstance) {
+            try {
+                progressModalInstance.hide();
+            } catch (e) {}
+            progressModalInstance = null;
+        }
+        document.getElementById("progressModalTitle").textContent = "Formatting...";
+        document.getElementById("progressStatus").textContent = "Connecting to LLM...";
+        document.getElementById("progressContent").style.display = "none";
+        document.getElementById("streamingContent").style.display = "block";
+        const streamingText = document.getElementById("streamingText");
+        streamingText.innerHTML = "";
+        progressModalInstance = new bootstrap.Modal(
+            document.getElementById("progressModal"),
+        );
+        progressModalInstance.show();
+
+        const startTime = Date.now();
+        let totalChars = 0;
+        let outputChars = 0;
+        let thinkingContent = "";
+        let inputLength = 0;
+
+        // AbortController for canceling the streaming fetch
+        const abortController = new AbortController();
+        window._progressPollInterval = abortController;
+
+        // 1-hour timeout
+        const timeoutMs = 60 * 60 * 1000;
+        const timeoutHandle = setTimeout(() => {
+            abortController.abort();
+            window._progressPollInterval = null;
+            if (progressModalInstance) {
+                try { progressModalInstance.hide(); } catch (e) {}
+                progressModalInstance = null;
+            }
+            document.getElementById("streamingContent").style.display = "none";
+            document.querySelectorAll(".modal-backdrop").forEach((b) => b.remove());
+            if (document.body.classList.contains("modal-open"))
+                document.body.classList.remove("modal-open");
+            showProgress("Formatting Timed Out", "Formatting exceeded 1 hour limit.");
+            window._progressPollInterval = setTimeout(() => { hideProgress(); }, 10000);
+        }, timeoutMs);
+
+        try {
+            const response = await fetch(
+                `/api/format/${contentId}/stream`,
+                { method: "POST", signal: abortController.signal },
+            );
+
+            if (!response.ok) {
+                throw new Error(`Server returned ${response.status}: ${response.statusText}`);
+            }
+
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder("utf-8");
+            let buffer = "";
+
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+
+                buffer += decoder.decode(value, { stream: true });
+                const lines = buffer.split("\n");
+                buffer = lines.pop();
+
+                for (const line of lines) {
+                    if (line.startsWith("data: ")) {
+                        try {
+                            const data = JSON.parse(line.slice(6));
+
+                            if (data.input_length !== undefined) {
+                                inputLength = data.input_length;
+                            } else if (data.done) {
+                                const elapsed = Math.floor((Date.now() - startTime) / 1000);
+                                const m = Math.floor(elapsed / 60);
+                                const s = elapsed % 60;
+                                document.getElementById("progressStatus").textContent =
+                                    `Done — ${m}m ${s}s (${outputChars}/${inputLength} chars, ${inputLength > 0 ? Math.round((outputChars/inputLength)*100) : 0}%)`;
+                                streamingText.innerHTML +=
+                                    '<br><strong style="color:#28a745">✓ Formatting complete.</strong>';
+                                streamingText.scrollTop = streamingText.scrollHeight;
+                                setTimeout(() => {
+                                    clearTimeout(timeoutHandle);
+                                    hideProgress();
+                                    loadUploads();
+                                }, 1500);
+                                return;
+                            } else if (data.error) {
+                                throw new Error(data.error);
+                            } else if (data.chunk !== undefined) {
+                                outputChars += data.chunk.length;
+                                totalChars += data.chunk.length;
+                                _appendStreamingText(streamingText, data.chunk, "content");
+                            } else if (data.thinking !== undefined) {
+                                thinkingContent += data.thinking;
+                                totalChars += data.thinking.length;
+                                _appendStreamingText(streamingText, data.thinking, "thinking");
+                            }
+
+                            // Update status with progress
+                            const elapsed = Math.floor((Date.now() - startTime) / 1000);
+                            const m = Math.floor(elapsed / 60);
+                            const s = elapsed % 60;
+                            const pct = inputLength > 0 ? Math.round((outputChars / inputLength) * 100) : 0;
+                            const statusText = thinkingContent
+                                ? `Thinking... ${m}m ${s}s (${totalChars} chars, ${pct}%)`
+                                : `Formatting... ${m}m ${s}s (${outputChars} output / ${inputLength} input, ${pct}%)`;
+                            document.getElementById("progressStatus").textContent = statusText;
+                            streamingText.scrollTop = streamingText.scrollHeight;
+                        } catch (e) {
+                            // ignore partial JSON
+                        }
+                    }
+                }
+            }
+
+            // Stream ended without done signal — still complete
+            clearTimeout(timeoutHandle);
+            hideProgress();
+            loadUploads();
+        } catch (error) {
+            clearTimeout(timeoutHandle);
+            if (error.name === "AbortError") {
+                window._progressPollInterval = null;
+                return;
+            }
+            window._progressPollInterval = null;
+            hideProgress();
+            showProgress("Formatting Error", error.message || "Unknown error");
+            window._progressPollInterval = setTimeout(() => { hideProgress(); }, 10000);
+        }
+    }
+
+    function _appendStreamingText(container, text, type) {
+        const span = document.createElement("span");
+        span.className = type === "thinking" ? "streaming-thinking" : "streaming-content";
+        span.textContent = text;
+        container.appendChild(span);
+    }
+
+    // Index content
+    async function indexContent(contentId) {
+        try {
+            showProgress("Indexing...", "Adding to vector database...");
+
+            const response = await fetch("/api/index", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ content_id: contentId }),
+            });
+
+            hideProgress();
+
+            if (!response.ok) {
+                let errorMsg = "Indexing failed";
+                try {
+                    const error = await response.json();
+                    errorMsg = error.error || error.detail || "Indexing failed";
+                } catch (e) {
+                    errorMsg = `Server returned ${response.status}: ${response.statusText}`;
+                }
+                throw new Error(errorMsg);
+            }
+
+            loadUploads();
+        } catch (error) {
+            hideProgress();
+            document.getElementById("progressModalTitle").textContent =
+                "Indexing Failed";
+            document.getElementById("progressStatus").textContent =
+                error.message || "Unknown error";
+            showProgress("Indexing Failed", error.message || "Unknown error");
+            window._progressPollInterval = setTimeout(() => {
+                hideProgress();
+            }, 8000);
+        }
+    }
+
+    // Remove index
+    async function removeIndex(uploadId) {
+        if (!confirm("Remove this upload from the search index?")) return;
+
+        try {
+            const response = await fetch(`/api/index/${uploadId}`, {
+                method: "DELETE",
+            });
+
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.error || "Failed to remove index");
+            }
+
+            loadUploads();
+        } catch (error) {
+            document.getElementById("progressModalTitle").textContent =
+                "Remove Index Failed";
+            document.getElementById("progressStatus").textContent =
+                error.message || "Unknown error";
+            showProgress(
+                "Remove Index Failed",
+                error.message || "Unknown error",
+            );
+            window._progressPollInterval = setTimeout(() => {
+                hideProgress();
+            }, 8000);
+        }
+    }
+
+    // Delete operations
+    async function deleteUpload(uploadId) {
+        if (!confirm("Delete this upload and all related data?")) return;
+
+        try {
+            const response = await fetch(`/api/uploads/${uploadId}`, {
+                method: "DELETE",
+            });
+
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.error || "Delete failed");
+            }
+
+            loadUploads();
+        } catch (error) {
+            alert("Error: " + error.message);
+        }
+    }
+
+    async function deleteTranscription(transcribeId) {
+        if (!confirm("Delete this transcription and all formatted content?"))
+            return;
+
+        try {
+            const response = await fetch(`/api/transcribe/${transcribeId}`, {
+                method: "DELETE",
+            });
+
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.error || "Delete failed");
+            }
+
+            loadUploads();
+        } catch (error) {
+            alert("Error: " + error.message);
+        }
+    }
+
+    async function deleteContent(contentId) {
+        if (!confirm("Delete this formatted content?")) return;
+
+        try {
+            const response = await fetch(`/api/format/${contentId}`, {
+                method: "DELETE",
+            });
+
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.error || "Delete failed");
+            }
+
+            loadUploads();
+        } catch (error) {
+            alert("Error: " + error.message);
+        }
+    }
+
+    // View text
+    function viewText(title, text) {
+        document.getElementById("viewTextTitle").textContent = title;
+        document.getElementById("viewTextContent").textContent = text;
+        new bootstrap.Modal(document.getElementById("viewTextModal")).show();
+    }
+
+    // View text by fetching from API (avoids JS escaping issues)
+    async function viewTextById(type, id) {
+        try {
+            let response;
+            let title;
+            if (type === "transcribe") {
+                response = await fetch(`/api/transcribe/${id}/status`);
+                title = "Transcription";
+            } else {
+                response = await fetch(`/api/format/${id}/status`);
+                title = "Formatted Content";
+            }
+
+            if (!response.ok) throw new Error("Failed to load text");
+
+            const data = await response.json();
+            document.getElementById("viewTextTitle").textContent = title;
+            document.getElementById("viewTextContent").textContent =
+                data.text || "No text available";
+            new bootstrap.Modal(
+                document.getElementById("viewTextModal"),
+            ).show();
+        } catch (error) {
+            alert("Error loading text: " + error.message);
+        }
+    }
+
+    // Download content as .txt file
+    async function downloadContent(contentId) {
+        try {
+            const response = await fetch(`/api/format/${contentId}/status`);
+            if (!response.ok) throw new Error("Failed to load content");
+
+            const data = await response.json();
+            if (!data.text) {
+                alert("No text available to download");
+                return;
+            }
+
+            // Create a blob with the text content
+            const blob = new Blob([data.text], {
+                type: "text/plain;charset=utf-8",
+            });
+            const url = URL.createObjectURL(blob);
+
+            // Create download link and trigger download
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `formatted_content_${contentId}.txt`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        } catch (error) {
+            alert("Error downloading content: " + error.message);
+        }
+    }
+
+    // Search
+    async function handleSearch() {
+        const query = document.getElementById("searchInput").value.trim();
+        if (!query) return;
+
+        try {
+            const response = await fetch(
+                `/api/search?q=${encodeURIComponent(query)}`,
+            );
+            const results = await response.json();
+
+            const resultsDiv = document.getElementById("searchResults");
+            const resultsBody = document.getElementById("searchResultsBody");
+
+            if (results.length === 0) {
+                resultsBody.innerHTML =
+                    '<p class="text-muted">No results found.</p>';
+            } else {
+                resultsBody.innerHTML = results
+                    .map(
+                        (r) => `
                 <div class="card mb-2">
                     <div class="card-body py-2">
                         <div class="d-flex justify-content-between align-items-start">
                             <div>
                                 <strong>${escapeHtml(r.upload.filename)}</strong>
-                                ${r.score ? `<span class="badge bg-success ms-2">${Math.round(r.score * 100)}% match</span>` : ''}
+                                ${r.score ? `<span class="badge bg-success ms-2">${Math.round(r.score * 100)}% match</span>` : ""}
                             </div>
                             <small class="text-muted">${formatDate(r.upload.created_at)}</small>
                         </div>
                         <p class="mb-0 mt-1 small text-muted">${escapeHtml(r.snippet)}</p>
                     </div>
                 </div>
-            `).join('');
-        }
-
-        resultsDiv.style.display = 'block';
-
-    } catch (error) {
-        alert('Search error: ' + error.message);
-    }
-}
-
-// Progress modal helpers
-let progressModalInstance = null;
-
-function showProgress(title, status) {
-    // Force-hide any existing instance first to prevent overlay stacking
-    if (progressModalInstance) {
-        try { progressModalInstance.hide(); } catch(e) {}
-        progressModalInstance = null;
-    }
-    document.getElementById('progressModalTitle').textContent = title;
-    document.getElementById('progressStatus').textContent = status;
-    document.getElementById('progressContent').style.display = 'block';
-    document.getElementById('streamingContent').style.display = 'none';
-    updateProgressBar(0);
-    progressModalInstance = new bootstrap.Modal(document.getElementById('progressModal'));
-    progressModalInstance.show();
-}
-
-function hideProgress() {
-    // Clear any active polling intervals
-    if (window._progressPollInterval) {
-        clearInterval(window._progressPollInterval);
-        window._progressPollInterval = null;
-    }
-    if (progressModalInstance) {
-        try { progressModalInstance.hide(); } catch(e) {}
-        progressModalInstance = null;
-    }
-    // Safety: force-remove orphaned backdrop
-    setTimeout(() => {
-        document.querySelectorAll('.modal-backdrop').forEach(b => b.remove());
-        if (document.body.classList.contains('modal-open'))
-            document.body.classList.remove('modal-open');
-    }, 300);
-}
-
-function updateProgressBar(percent) {
-    const bar = document.getElementById('progressBar');
-    const text = document.getElementById('progressText');
-    bar.style.width = `${percent}%`;
-    text.textContent = percent >= 100 ? 'Done' : (percent > 0 ? Math.round(percent) + '%' : '...');
-}
-
-// Utility functions
-function escapeHtml(text) {
-    if (!text) return '';
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-}
-
-function formatDuration(seconds) {
-    if (!seconds) return '-';
-    const mins = Math.floor(seconds / 60);
-    const secs = Math.floor(seconds % 60);
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
-}
-
-function formatDate(isoString) {
-    if (!isoString) return '-';
-    const date = new Date(isoString);
-    return date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
-}
-
-// ============ Compare Functionality ============
-let compareState = {
-    type: null,  // 'transcribe' or 'content'
-    parentId: null,
-    items: [],
-    selectedIndices: []  // Array of selected indices (2-4 items)
-};
-
-async function openCompareModal(type, parentId) {
-    compareState.type = type;
-    compareState.parentId = parentId;
-    compareState.items = [];
-    compareState.selectedIndices = [];
-
-    // Get items to compare
-    if (type === 'transcribe') {
-        // Find upload and get its transcribes
-        const upload = uploadsData.find(u => u.id === parentId);
-        if (upload) {
-            compareState.items = upload.transcribes.filter(t => t.status === 'completed' && t.text);
-        }
-        document.getElementById('compareModalTitle').textContent = 'Compare Transcriptions';
-    } else {
-        // Find transcribe and get its contents
-        for (const upload of uploadsData) {
-            const transcribe = upload.transcribes?.find(t => t.id === parentId);
-            if (transcribe) {
-                // Add raw transcribe as first item
-                compareState.items = [{
-                    id: transcribe.id,
-                    provider: 'Transcribe',
-                    model: '',
-                    text: transcribe.text,
-                    isRawTranscribe: true
-                }];
-                // Add formatted contents
-                compareState.items.push(...transcribe.contents.filter(c => c.status === 'completed' && c.text));
-                break;
+            `,
+                    )
+                    .join("");
             }
+
+            resultsDiv.style.display = "block";
+        } catch (error) {
+            alert("Search error: " + error.message);
         }
-        document.getElementById('compareModalTitle').textContent = 'Compare Formattings';
     }
 
-    renderCompareButtons();
-    resetDiffView();
+    // Progress modal helpers
+    let progressModalInstance = null;
 
-    new bootstrap.Modal(document.getElementById('compareModal')).show();
-}
+    function showProgress(title, status) {
+        if (progressModalInstance) {
+            try {
+                progressModalInstance.hide();
+            } catch (e) {}
+            progressModalInstance = null;
+        }
+        document.getElementById("progressModalTitle").textContent = title;
+        document.getElementById("progressStatus").textContent = status;
+        document.getElementById("progressContent").style.display = "block";
+        document.getElementById("streamingContent").style.display = "none";
+        progressModalInstance = new bootstrap.Modal(
+            document.getElementById("progressModal"),
+        );
+        progressModalInstance.show();
+    }
 
-function renderCompareButtons() {
-    const container = document.getElementById('compareButtonsRow');
-    let html = '';
+    function hideProgress() {
+        if (window._progressPollInterval) {
+            if (typeof window._progressPollInterval.abort === "function") {
+                window._progressPollInterval.abort();
+            } else {
+                clearInterval(window._progressPollInterval);
+            }
+            window._progressPollInterval = null;
+        }
+        if (progressModalInstance) {
+            try {
+                progressModalInstance.hide();
+            } catch (e) {}
+            progressModalInstance = null;
+        }
+        document.getElementById("streamingContent").style.display = "none";
+        document.getElementById("streamingText").innerHTML = "";
+        setTimeout(() => {
+            document
+                .querySelectorAll(".modal-backdrop")
+                .forEach((b) => b.remove());
+            if (document.body.classList.contains("modal-open"))
+                document.body.classList.remove("modal-open");
+        }, 300);
+    }
 
-    compareState.items.forEach((item, index) => {
-        const isSelected = compareState.selectedIndices.includes(index);
-        const selectionOrder = compareState.selectedIndices.indexOf(index) + 1;
-        let btnClass = isSelected ? 'btn-primary' : 'btn-outline-secondary';
-        let selectedClass = isSelected ? 'selected' : '';
+    function updateProgressBar() {}
 
-        html += `
+    function updateProgressText() {}
+    // Utility functions
+    function escapeHtml(text) {
+        if (!text) return "";
+        const div = document.createElement("div");
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    function formatDuration(seconds) {
+        if (!seconds) return "-";
+        const mins = Math.floor(seconds / 60);
+        const secs = Math.floor(seconds % 60);
+        return `${mins}:${secs.toString().padStart(2, "0")}`;
+    }
+
+    function formatDate(isoString) {
+        if (!isoString) return "-";
+        const date = new Date(isoString);
+        return (
+            date.toLocaleDateString() +
+            " " +
+            date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+        );
+    }
+
+    // ============ Compare Functionality ============
+    let compareState = {
+        type: null, // 'transcribe' or 'content'
+        parentId: null,
+        items: [],
+        selectedIndices: [], // Array of selected indices (2-4 items)
+    };
+
+    async function openCompareModal(type, parentId) {
+        compareState.type = type;
+        compareState.parentId = parentId;
+        compareState.items = [];
+        compareState.selectedIndices = [];
+
+        // Get items to compare
+        if (type === "transcribe") {
+            // Find upload and get its transcribes
+            const upload = uploadsData.find((u) => u.id === parentId);
+            if (upload) {
+                compareState.items = upload.transcribes.filter(
+                    (t) => t.status === "completed" && t.text,
+                );
+            }
+            document.getElementById("compareModalTitle").textContent =
+                "Compare Transcriptions";
+        } else {
+            // Find transcribe and get its contents
+            for (const upload of uploadsData) {
+                const transcribe = upload.transcribes?.find(
+                    (t) => t.id === parentId,
+                );
+                if (transcribe) {
+                    // Add raw transcribe as first item
+                    compareState.items = [
+                        {
+                            id: transcribe.id,
+                            provider: "Transcribe",
+                            model: "",
+                            text: transcribe.text,
+                            isRawTranscribe: true,
+                        },
+                    ];
+                    // Add formatted contents
+                    compareState.items.push(
+                        ...transcribe.contents.filter(
+                            (c) => c.status === "completed" && c.text,
+                        ),
+                    );
+                    break;
+                }
+            }
+            document.getElementById("compareModalTitle").textContent =
+                "Compare Formattings";
+        }
+
+        renderCompareButtons();
+        resetDiffView();
+
+        new bootstrap.Modal(document.getElementById("compareModal")).show();
+    }
+
+    function renderCompareButtons() {
+        const container = document.getElementById("compareButtonsRow");
+        let html = "";
+
+        compareState.items.forEach((item, index) => {
+            const isSelected = compareState.selectedIndices.includes(index);
+            const selectionOrder =
+                compareState.selectedIndices.indexOf(index) + 1;
+            let btnClass = isSelected ? "btn-primary" : "btn-outline-secondary";
+            let selectedClass = isSelected ? "selected" : "";
+
+            html += `
             <button class="btn btn-sm ${btnClass} compare-btn ${selectedClass}" onclick="selectCompareItem(${index})">
-                ${isSelected ? `<span class="badge bg-light text-dark me-1">${selectionOrder}</span>` : ''}
-                ${item.isRawTranscribe ? 'Transcribe' : escapeHtml(item.provider) + '/' + escapeHtml(item.model)}
+                ${isSelected ? `<span class="badge bg-light text-dark me-1">${selectionOrder}</span>` : ""}
+                ${item.isRawTranscribe ? "Transcribe" : escapeHtml(item.provider) + "/" + escapeHtml(item.model)}
             </button>
         `;
-    });
+        });
 
-    // Add clear button if items are selected
-    if (compareState.selectedIndices.length > 0) {
-        html += `
+        // Add clear button if items are selected
+        if (compareState.selectedIndices.length > 0) {
+            html += `
             <button class="btn btn-sm btn-outline-danger ms-2" onclick="clearCompareSelection()">
                 <i class="bi bi-x-circle"></i> Clear
             </button>
         `;
+        }
+
+        container.innerHTML = html;
     }
 
-    container.innerHTML = html;
-}
+    function selectCompareItem(index) {
+        const existingIndex = compareState.selectedIndices.indexOf(index);
 
-function selectCompareItem(index) {
-    const existingIndex = compareState.selectedIndices.indexOf(index);
+        if (existingIndex !== -1) {
+            // Already selected - deselect it
+            compareState.selectedIndices.splice(existingIndex, 1);
+        } else if (compareState.selectedIndices.length < 4) {
+            // Add to selection (max 4)
+            compareState.selectedIndices.push(index);
+        }
 
-    if (existingIndex !== -1) {
-        // Already selected - deselect it
-        compareState.selectedIndices.splice(existingIndex, 1);
-    } else if (compareState.selectedIndices.length < 4) {
-        // Add to selection (max 4)
-        compareState.selectedIndices.push(index);
+        renderCompareButtons();
+
+        // Show side-by-side view if 2+ items selected
+        if (compareState.selectedIndices.length >= 2) {
+            showSideBySide();
+        } else {
+            resetDiffView();
+        }
     }
 
-    renderCompareButtons();
-
-    // Show side-by-side view if 2+ items selected
-    if (compareState.selectedIndices.length >= 2) {
-        showSideBySide();
-    } else {
+    function clearCompareSelection() {
+        compareState.selectedIndices = [];
+        renderCompareButtons();
         resetDiffView();
     }
-}
 
-function clearCompareSelection() {
-    compareState.selectedIndices = [];
-    renderCompareButtons();
-    resetDiffView();
-}
-
-function resetDiffView() {
-    document.getElementById('diffPlaceholder').classList.remove('d-none');
-    document.getElementById('sideBySideContainer').classList.add('d-none');
-}
-
-async function showSideBySide() {
-    const selectedItems = compareState.selectedIndices.map(idx => compareState.items[idx]);
-    const numPanels = selectedItems.length;
-
-    // Determine column class based on number of panels
-    let colClass;
-    if (numPanels === 2) colClass = 'col-6';
-    else if (numPanels === 3) colClass = 'col-4';
-    else colClass = 'col-3';
-
-    // Fetch texts for all selected items
-    const texts = [];
-    for (const item of selectedItems) {
-        let text = item.text;
-        if (!text) {
-            try {
-                const endpoint = item.isRawTranscribe ? '/api/transcribe' : (compareState.type === 'transcribe' ? '/api/transcribe' : '/api/format');
-                const resp = await fetch(`${endpoint}/${item.id}/status`);
-                const data = await resp.json();
-                text = data.text || '';
-            } catch (error) {
-                text = 'Error loading text';
-            }
-        }
-        texts.push(text);
+    function resetDiffView() {
+        document.getElementById("diffPlaceholder").classList.remove("d-none");
+        document.getElementById("sideBySideContainer").classList.add("d-none");
     }
 
-    // Build panels HTML
-    let panelsHtml = '';
-    for (let i = 0; i < numPanels; i++) {
-        const item = selectedItems[i];
-        const text = texts[i];
-        const label = item.isRawTranscribe ? 'Transcribe' : `${item.provider}/${item.model}`;
+    async function showSideBySide() {
+        const selectedItems = compareState.selectedIndices.map(
+            (idx) => compareState.items[idx],
+        );
+        const numPanels = selectedItems.length;
 
-        // Compute diff for all panels
-        let contentHtml;
-        if (i === 0) {
-            // First panel: show removed words (words in base that are not in others)
-            contentHtml = computeSourceDiff(texts, 0);
-        } else {
-            // Other panels: show added words compared to first
-            contentHtml = computeSideBySideDiff(texts[0], text);
+        // Determine column class based on number of panels
+        let colClass;
+        if (numPanels === 2) colClass = "col-6";
+        else if (numPanels === 3) colClass = "col-4";
+        else colClass = "col-3";
+
+        // Fetch texts for all selected items
+        const texts = [];
+        for (const item of selectedItems) {
+            let text = item.text;
+            if (!text) {
+                try {
+                    const endpoint = item.isRawTranscribe
+                        ? "/api/transcribe"
+                        : compareState.type === "transcribe"
+                          ? "/api/transcribe"
+                          : "/api/format";
+                    const resp = await fetch(`${endpoint}/${item.id}/status`);
+                    const data = await resp.json();
+                    text = data.text || "";
+                } catch (error) {
+                    text = "Error loading text";
+                }
+            }
+            texts.push(text);
         }
 
-        panelsHtml += `
+        // Build panels HTML
+        let panelsHtml = "";
+        for (let i = 0; i < numPanels; i++) {
+            const item = selectedItems[i];
+            const text = texts[i];
+            const label = item.isRawTranscribe
+                ? "Transcribe"
+                : `${item.provider}/${item.model}`;
+
+            // Compute diff for all panels
+            let contentHtml;
+            if (i === 0) {
+                // First panel: show removed words (words in base that are not in others)
+                contentHtml = computeSourceDiff(texts, 0);
+            } else {
+                // Other panels: show added words compared to first
+                contentHtml = computeSideBySideDiff(texts[0], text);
+            }
+
+            panelsHtml += `
             <div class="${colClass}">
                 <div class="compare-panel">
                     <div class="compare-panel-header">
@@ -1941,498 +2430,609 @@ async function showSideBySide() {
                 </div>
             </div>
         `;
+        }
+
+        document.getElementById("sideBySidePanels").innerHTML = panelsHtml;
+        document.getElementById("diffPlaceholder").classList.add("d-none");
+        document
+            .getElementById("sideBySideContainer")
+            .classList.remove("d-none");
+
+        // Sync scroll across panels
+        setupSyncScroll();
+
+        // Setup sentence click synchronization
+        setupSentenceClickSync();
     }
 
-    document.getElementById('sideBySidePanels').innerHTML = panelsHtml;
-    document.getElementById('diffPlaceholder').classList.add('d-none');
-    document.getElementById('sideBySideContainer').classList.remove('d-none');
+    function setupSyncScroll() {
+        const panels = document.querySelectorAll(".compare-panel-content");
+        let isScrolling = false;
 
-    // Sync scroll across panels
-    setupSyncScroll();
-    
-    // Setup sentence click synchronization
-    setupSentenceClickSync();
-}
+        panels.forEach((panel) => {
+            panel.addEventListener("scroll", function () {
+                if (isScrolling) return;
+                isScrolling = true;
 
-function setupSyncScroll() {
-    const panels = document.querySelectorAll('.compare-panel-content');
-    let isScrolling = false;
+                const scrollTop = this.scrollTop;
+                const scrollHeight = this.scrollHeight - this.clientHeight;
+                const scrollRatio =
+                    scrollHeight > 0 ? scrollTop / scrollHeight : 0;
 
-    panels.forEach(panel => {
-        panel.addEventListener('scroll', function() {
-            if (isScrolling) return;
-            isScrolling = true;
-
-            const scrollTop = this.scrollTop;
-            const scrollHeight = this.scrollHeight - this.clientHeight;
-            const scrollRatio = scrollHeight > 0 ? scrollTop / scrollHeight : 0;
-
-            panels.forEach(otherPanel => {
-                if (otherPanel !== this) {
-                    const otherScrollHeight = otherPanel.scrollHeight - otherPanel.clientHeight;
-                    otherPanel.scrollTop = scrollRatio * otherScrollHeight;
-                }
-            });
-
-            setTimeout(() => { isScrolling = false; }, 50);
-        });
-    });
-}
-
-function setupSentenceClickSync() {
-    // Setup click handlers for sentence synchronization
-    const allSentences = document.querySelectorAll('.compare-sentence');
-    
-    allSentences.forEach(sentence => {
-        sentence.addEventListener('click', function(e) {
-            e.stopPropagation();
-            
-            const sentenceHash = this.getAttribute('data-sentence-hash');
-            
-            // Toggle highlight
-            const isCurrentlyHighlighted = this.classList.contains('highlighted');
-            
-            // Remove all highlights first
-            document.querySelectorAll('.compare-sentence.highlighted').forEach(s => {
-                s.classList.remove('highlighted');
-            });
-            
-            // If wasn't highlighted, add highlight to all sentences with same hash
-            if (!isCurrentlyHighlighted && sentenceHash) {
-                document.querySelectorAll(`.compare-sentence[data-sentence-hash="${sentenceHash}"]`).forEach(s => {
-                    s.classList.add('highlighted');
-                });
-                
-                // Scroll to highlighted sentences in other panels
-                const panels = document.querySelectorAll('.compare-panel-content');
-                panels.forEach(panel => {
-                    const highlightedInPanel = panel.querySelector(`.compare-sentence[data-sentence-hash="${sentenceHash}"].highlighted`);
-                    if (highlightedInPanel && !panel.contains(this)) {
-                        highlightedInPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                panels.forEach((otherPanel) => {
+                    if (otherPanel !== this) {
+                        const otherScrollHeight =
+                            otherPanel.scrollHeight - otherPanel.clientHeight;
+                        otherPanel.scrollTop = scrollRatio * otherScrollHeight;
                     }
                 });
-            }
+
+                setTimeout(() => {
+                    isScrolling = false;
+                }, 50);
+            });
         });
-    });
-}
-
-function computeSourceDiff(texts, sourceIndex) {
-    // For source panel: highlight words that are removed (not present in other texts)
-    // Also wrap sentences for click-to-highlight functionality
-    const sourceText = texts[sourceIndex];
-    const sourceWords = sourceText.split(/(\s+)/);
-    
-    // Collect all words from other texts
-    const otherWordsSets = [];
-    for (let i = 0; i < texts.length; i++) {
-        if (i !== sourceIndex) {
-            const words = texts[i].split(/(\s+)/).filter(w => w.trim());
-            otherWordsSets.push(new Set(words));
-        }
     }
-    
-    // Split into sentences for click synchronization
-    const sentences = sourceText.split(/(?<=[.!?])\s+/);
-    let html = '';
-    
-    for (const sentence of sentences) {
-        if (!sentence.trim()) continue;
-        
-        // Generate hash from first 3 words for cross-panel sync
-        const sentenceHash = generateSentenceHash(sentence);
-        
-        // Process words in sentence
-        const sentenceWords = sentence.split(/(\s+)/);
-        let sentenceHtml = '';
-        
-        for (const word of sentenceWords) {
-            if (!word.trim()) {
-                sentenceHtml += escapeHtml(word);
-                continue;
+
+    function setupSentenceClickSync() {
+        // Setup click handlers for sentence synchronization
+        const allSentences = document.querySelectorAll(".compare-sentence");
+
+        allSentences.forEach((sentence) => {
+            sentence.addEventListener("click", function (e) {
+                e.stopPropagation();
+
+                const sentenceHash = this.getAttribute("data-sentence-hash");
+
+                // Toggle highlight
+                const isCurrentlyHighlighted =
+                    this.classList.contains("highlighted");
+
+                // Remove all highlights first
+                document
+                    .querySelectorAll(".compare-sentence.highlighted")
+                    .forEach((s) => {
+                        s.classList.remove("highlighted");
+                    });
+
+                // If wasn't highlighted, add highlight to all sentences with same hash
+                if (!isCurrentlyHighlighted && sentenceHash) {
+                    document
+                        .querySelectorAll(
+                            `.compare-sentence[data-sentence-hash="${sentenceHash}"]`,
+                        )
+                        .forEach((s) => {
+                            s.classList.add("highlighted");
+                        });
+
+                    // Scroll to highlighted sentences in other panels
+                    const panels = document.querySelectorAll(
+                        ".compare-panel-content",
+                    );
+                    panels.forEach((panel) => {
+                        const highlightedInPanel = panel.querySelector(
+                            `.compare-sentence[data-sentence-hash="${sentenceHash}"].highlighted`,
+                        );
+                        if (highlightedInPanel && !panel.contains(this)) {
+                            highlightedInPanel.scrollIntoView({
+                                behavior: "smooth",
+                                block: "center",
+                            });
+                        }
+                    });
+                }
+            });
+        });
+    }
+
+    function computeSourceDiff(texts, sourceIndex) {
+        // For source panel: highlight words that are removed (not present in other texts)
+        // Also wrap sentences for click-to-highlight functionality
+        const sourceText = texts[sourceIndex];
+        const sourceWords = sourceText.split(/(\s+)/);
+
+        // Collect all words from other texts
+        const otherWordsSets = [];
+        for (let i = 0; i < texts.length; i++) {
+            if (i !== sourceIndex) {
+                const words = texts[i].split(/(\s+)/).filter((w) => w.trim());
+                otherWordsSets.push(new Set(words));
             }
-            
-            // Check if this word exists in ALL other texts
-            let existsInAll = true;
-            for (const wordSet of otherWordsSets) {
-                if (!wordSet.has(word)) {
-                    existsInAll = false;
-                    break;
+        }
+
+        // Split into sentences for click synchronization
+        const sentences = sourceText.split(/(?<=[.!?])\s+/);
+        let html = "";
+
+        for (const sentence of sentences) {
+            if (!sentence.trim()) continue;
+
+            // Generate hash from first 3 words for cross-panel sync
+            const sentenceHash = generateSentenceHash(sentence);
+
+            // Process words in sentence
+            const sentenceWords = sentence.split(/(\s+)/);
+            let sentenceHtml = "";
+
+            for (const word of sentenceWords) {
+                if (!word.trim()) {
+                    sentenceHtml += escapeHtml(word);
+                    continue;
+                }
+
+                // Check if this word exists in ALL other texts
+                let existsInAll = true;
+                for (const wordSet of otherWordsSets) {
+                    if (!wordSet.has(word)) {
+                        existsInAll = false;
+                        break;
+                    }
+                }
+
+                if (existsInAll) {
+                    sentenceHtml += escapeHtml(word);
+                } else {
+                    sentenceHtml += `<span class="diff-removed">${escapeHtml(word)}</span>`;
                 }
             }
-            
-            if (existsInAll) {
-                sentenceHtml += escapeHtml(word);
-            } else {
-                sentenceHtml += `<span class="diff-removed">${escapeHtml(word)}</span>`;
-            }
+
+            html += `<span class="compare-sentence" data-sentence-hash="${sentenceHash}">${sentenceHtml}</span> `;
         }
-        
-        html += `<span class="compare-sentence" data-sentence-hash="${sentenceHash}">${sentenceHtml}</span> `;
+
+        return html;
     }
-    
-    return html;
-}
 
-function computeSideBySideDiff(baseText, compareText) {
-    // Word-level diff highlighting differences from base
-    // Also wrap sentences for click-to-highlight functionality
-    const baseWords = baseText.split(/(\s+)/);
-    const compareWords = compareText.split(/(\s+)/);
-    const lcs = longestCommonSubsequence(baseWords, compareWords);
+    function computeSideBySideDiff(baseText, compareText) {
+        // Word-level diff highlighting differences from base
+        // Also wrap sentences for click-to-highlight functionality
+        const baseWords = baseText.split(/(\s+)/);
+        const compareWords = compareText.split(/(\s+)/);
+        const lcs = longestCommonSubsequence(baseWords, compareWords);
 
-    // Split into sentences for click synchronization
-    const sentences = compareText.split(/(?<=[.!?])\s+/);
-    let html = '';
-    
-    for (const sentence of sentences) {
-        if (!sentence.trim()) continue;
-        
-        // Generate hash from first 3 words for cross-panel sync
-        const sentenceHash = generateSentenceHash(sentence);
-        
-        // Process words in sentence with diff
-        const sentenceWords = sentence.split(/(\s+)/);
-        let sentenceHtml = '';
-        
-        for (const word of sentenceWords) {
-            if (!word.trim()) {
-                sentenceHtml += escapeHtml(word);
-                continue;
-            }
-            
-            // Find this word in LCS
-            let inLcs = false;
-            for (let l = 0; l < lcs.length; l++) {
-                if (lcs[l] === word) {
-                    inLcs = true;
-                    break;
+        // Split into sentences for click synchronization
+        const sentences = compareText.split(/(?<=[.!?])\s+/);
+        let html = "";
+
+        for (const sentence of sentences) {
+            if (!sentence.trim()) continue;
+
+            // Generate hash from first 3 words for cross-panel sync
+            const sentenceHash = generateSentenceHash(sentence);
+
+            // Process words in sentence with diff
+            const sentenceWords = sentence.split(/(\s+)/);
+            let sentenceHtml = "";
+
+            for (const word of sentenceWords) {
+                if (!word.trim()) {
+                    sentenceHtml += escapeHtml(word);
+                    continue;
+                }
+
+                // Find this word in LCS
+                let inLcs = false;
+                for (let l = 0; l < lcs.length; l++) {
+                    if (lcs[l] === word) {
+                        inLcs = true;
+                        break;
+                    }
+                }
+
+                if (inLcs) {
+                    sentenceHtml += escapeHtml(word);
+                } else {
+                    sentenceHtml += `<span class="diff-added">${escapeHtml(word)}</span>`;
                 }
             }
-            
-            if (inLcs) {
-                sentenceHtml += escapeHtml(word);
-            } else {
-                sentenceHtml += `<span class="diff-added">${escapeHtml(word)}</span>`;
+
+            html += `<span class="compare-sentence" data-sentence-hash="${sentenceHash}">${sentenceHtml}</span> `;
+        }
+
+        return html;
+    }
+
+    function generateSentenceHash(sentence) {
+        // Generate a simple hash from first 3 words for cross-panel synchronization
+        const words = sentence.trim().split(/\s+/).slice(0, 3);
+        // Use simple hash code to support any characters (including Cyrillic)
+        let hash = "";
+        for (const word of words) {
+            let h = 0;
+            for (let i = 0; i < word.length; i++) {
+                h = (h << 5) - h + word.charCodeAt(i);
+                h = h & h; // Convert to 32bit integer
+            }
+            hash += (hash ? "_" : "") + Math.abs(h).toString(36);
+        }
+        return hash;
+    }
+
+    function longestCommonSubsequence(arr1, arr2) {
+        const m = arr1.length;
+        const n = arr2.length;
+
+        // Create DP table
+        const dp = Array(m + 1)
+            .fill(null)
+            .map(() => Array(n + 1).fill(0));
+
+        for (let i = 1; i <= m; i++) {
+            for (let j = 1; j <= n; j++) {
+                if (arr1[i - 1] === arr2[j - 1]) {
+                    dp[i][j] = dp[i - 1][j - 1] + 1;
+                } else {
+                    dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1]);
+                }
             }
         }
-        
-        html += `<span class="compare-sentence" data-sentence-hash="${sentenceHash}">${sentenceHtml}</span> `;
-    }
 
-    return html;
-}
-
-function generateSentenceHash(sentence) {
-    // Generate a simple hash from first 3 words for cross-panel synchronization
-    const words = sentence.trim().split(/\s+/).slice(0, 3);
-    // Use simple hash code to support any characters (including Cyrillic)
-    let hash = '';
-    for (const word of words) {
-        let h = 0;
-        for (let i = 0; i < word.length; i++) {
-            h = ((h << 5) - h) + word.charCodeAt(i);
-            h = h & h; // Convert to 32bit integer
-        }
-        hash += (hash ? '_' : '') + Math.abs(h).toString(36);
-    }
-    return hash;
-}
-
-function longestCommonSubsequence(arr1, arr2) {
-    const m = arr1.length;
-    const n = arr2.length;
-
-    // Create DP table
-    const dp = Array(m + 1).fill(null).map(() => Array(n + 1).fill(0));
-
-    for (let i = 1; i <= m; i++) {
-        for (let j = 1; j <= n; j++) {
+        // Backtrack to find LCS
+        const lcs = [];
+        let i = m,
+            j = n;
+        while (i > 0 && j > 0) {
             if (arr1[i - 1] === arr2[j - 1]) {
-                dp[i][j] = dp[i - 1][j - 1] + 1;
+                lcs.unshift(arr1[i - 1]);
+                i--;
+                j--;
+            } else if (dp[i - 1][j] > dp[i][j - 1]) {
+                i--;
             } else {
-                dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1]);
+                j--;
             }
         }
+
+        return lcs;
     }
 
-    // Backtrack to find LCS
-    const lcs = [];
-    let i = m, j = n;
-    while (i > 0 && j > 0) {
-        if (arr1[i - 1] === arr2[j - 1]) {
-            lcs.unshift(arr1[i - 1]);
-            i--; j--;
-        } else if (dp[i - 1][j] > dp[i][j - 1]) {
-            i--;
-        } else {
-            j--;
-        }
+    // ==================== WIZARD ====================
+    let wizardState = { uploadId: null, transcribeId: null, contentId: null };
+
+    function openWizardModal(uploadId) {
+        wizardState = {
+            uploadId: uploadId || null,
+            transcribeId: null,
+            contentId: null,
+        };
+        document.getElementById("wizardFileInput").value = "";
+        document.getElementById("wizardUrlInput").value = "";
+        document.getElementById("wizardMediaIdInput").value = "";
+        document.getElementById("wizardProgressArea").style.display = "none";
+        document.getElementById("wizardResultArea").style.display = "none";
+        document.getElementById("wizardRunBtn").disabled = false;
+        document.getElementById("wizardRunBtn").innerHTML =
+            '<i class="bi bi-play-fill me-1"></i>Run All';
+
+        // Show/hide source inputs depending on whether we already have an uploadId
+        const sourceDiv = document.querySelector(
+            "#wizardModal [class*=mb-4]:first-child",
+        );
+
+        // Apply saved preferences
+        const tp = document.getElementById("wizardTranscribeProvider");
+        if (userPreferences.transcribe?.provider)
+            tp.value = userPreferences.transcribe.provider;
+
+        updateWizardTranscribeModels();
+        updateWizardFormatModels();
+        new bootstrap.Modal(document.getElementById("wizardModal")).show();
     }
 
-    return lcs;
-}
+    function updateWizardTranscribeModels() {
+        const provider = document.getElementById(
+            "wizardTranscribeProvider",
+        ).value;
+        const modelSelect = document.getElementById("wizardTranscribeModel");
+        const models = providersConfig.transcribe?.[provider]?.models || [];
+        modelSelect.innerHTML = models
+            .map((m) => `<option value="${m}">${m}</option>`)
+            .join("");
+        const saved = userPreferences.transcribe?.model;
+        if (saved && models.includes(saved)) modelSelect.value = saved;
+    }
 
-// ==================== WIZARD ====================
-let wizardState = { uploadId: null, transcribeId: null, contentId: null };
+    function updateWizardFormatModels() {
+        const modelSelect = document.getElementById("wizardFormatModel");
+        const savedModel = userPreferences.format?.model_id;
+        modelSelect.innerHTML =
+            '<option value="">Select a format model...</option>';
+        fetch("/api/config/format_models")
+            .then((r) => r.json())
+            .then((data) => {
+                for (const provider in data) {
+                    const models = data[provider];
+                    if (models.length > 0) {
+                        const optgroup = document.createElement("optgroup");
+                        optgroup.label = provider
+                            .replace(/-/g, " ")
+                            .replace(/\b\w/g, (c) => c.toUpperCase());
+                        models.forEach((m) => {
+                            const opt = document.createElement("option");
+                            opt.value = m.id;
+                            opt.textContent = m.alias + " (" + m.name + ")";
+                            optgroup.appendChild(opt);
+                        });
+                        modelSelect.appendChild(optgroup);
+                    }
+                }
+                if (savedModel) {
+                    for (const opt of modelSelect.options) {
+                        if (opt.value == savedModel) {
+                            opt.selected = true;
+                            break;
+                        }
+                    }
+                }
+                modelSelect.onchange = saveFormatPreferences;
+            })
+            .catch((e) => console.error("Error loading format models:", e));
+    }
 
-function openWizardModal(uploadId) {
-    wizardState = { uploadId: uploadId || null, transcribeId: null, contentId: null };
-    document.getElementById('wizardFileInput').value = '';
-    document.getElementById('wizardUrlInput').value = '';
-    document.getElementById('wizardMediaIdInput').value = '';
-    document.getElementById('wizardProgressArea').style.display = 'none';
-    document.getElementById('wizardResultArea').style.display = 'none';
-    document.getElementById('wizardRunBtn').disabled = false;
-    document.getElementById('wizardRunBtn').innerHTML = '<i class="bi bi-play-fill me-1"></i>Run All';
+    async function wizardRun() {
+        const btn = document.getElementById("wizardRunBtn");
+        btn.disabled = true;
+        document.getElementById("wizardResultArea").style.display = "none";
+        document.getElementById("wizardProgressArea").style.display = "block";
+        document.getElementById("wizardProgressText").textContent =
+            "Starting...";
+        document.getElementById("wizardProgressBar").style.width = "0%";
 
-    // Show/hide source inputs depending on whether we already have an uploadId
-    const sourceDiv = document.querySelector('#wizardModal [class*=mb-4]:first-child');
+        try {
+            // ---- STEP 1: Upload ----
+            if (!wizardState.uploadId) {
+                const fileInput = document.getElementById("wizardFileInput");
+                const urlInput = document.getElementById("wizardUrlInput");
+                const mediaIdInput =
+                    document.getElementById("wizardMediaIdInput");
 
-    // Apply saved preferences
-    const tp = document.getElementById('wizardTranscribeProvider');
-    if (userPreferences.transcribe?.provider) tp.value = userPreferences.transcribe.provider;
-    const fp = document.getElementById('wizardFormatProvider');
-    if (userPreferences.format?.provider) fp.value = userPreferences.format.provider;
+                document.getElementById("wizardProgressText").textContent =
+                    "Step 1/3: Uploading...";
 
-    updateWizardTranscribeModels();
-    updateWizardFormatModels();
-    new bootstrap.Modal(document.getElementById('wizardModal')).show();
-}
+                let response;
+                if (mediaIdInput && mediaIdInput.value) {
+                    response = await fetch("/api/uploads/by-id", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            media_id: parseInt(mediaIdInput.value),
+                        }),
+                    });
+                } else if (fileInput.files[0]) {
+                    const fd = new FormData();
+                    fd.append("file", fileInput.files[0]);
+                    response = await fetch("/api/uploads", {
+                        method: "POST",
+                        body: fd,
+                    });
+                } else if (urlInput.value) {
+                    const fd = new FormData();
+                    fd.append("url", urlInput.value);
+                    response = await fetch("/api/uploads", {
+                        method: "POST",
+                        body: fd,
+                    });
+                } else {
+                    throw new Error(
+                        "Select a file, enter a URL, or provide a media ID",
+                    );
+                }
 
-function updateWizardTranscribeModels() {
-    const provider = document.getElementById('wizardTranscribeProvider').value;
-    const modelSelect = document.getElementById('wizardTranscribeModel');
-    const models = providersConfig.transcribe?.[provider]?.models || [];
-    modelSelect.innerHTML = models.map(m => `<option value="${m}">${m}</option>`).join('');
-    const saved = userPreferences.transcribe?.model;
-    if (saved && models.includes(saved)) modelSelect.value = saved;
-}
-
-function updateWizardFormatModels() {
-    const provider = document.getElementById('wizardFormatProvider').value;
-    const modelSelect = document.getElementById('wizardFormatModel');
-    const models = providersConfig.format?.[provider]?.models || [];
-    if (models.length === 0 && ['lmstudio','ollama','vllm','llama'].includes(provider)) {
-        modelSelect.innerHTML = '<option value="">Loading models...</option>';
-    } else {
-        const modelsInfo = providersConfig.format?.[provider]?.models_info || [];
-        modelSelect.innerHTML = models.map(m => {
-            const info = modelsInfo.find(i => i.id === m);
-            const ctx = info ? ` (${formatTokenCount(info.context_length)})` : '';
-            let displayName = m;
-            let priceStr = '';
-            if (provider === 'anthropic' && providersConfig.claude_models?.[m]) {
-                const ci = providersConfig.claude_models[m];
-                displayName = ci.name;
-                priceStr = ` (${ci.input}$/${ci.output}$)`;
+                if (!response.ok) {
+                    let errMsg = "Upload failed";
+                    try {
+                        const e = await response.json();
+                        errMsg = e.error || e.detail || errMsg;
+                    } catch (ex) {}
+                    throw new Error(errMsg);
+                }
+                const result = await response.json();
+                wizardState.uploadId = result.id;
             }
-            return `<option value="${m}">${displayName}${priceStr}${ctx}</option>`;
-        }).join('');
-    }
-    const saved = userPreferences.format?.model;
-    const sp = userPreferences.format?.provider;
-    if (sp === provider && saved && models.includes(saved)) modelSelect.value = saved;
-}
+            updateWizardProgress(33);
 
-async function wizardRun() {
-    const btn = document.getElementById('wizardRunBtn');
-    btn.disabled = true;
-    document.getElementById('wizardResultArea').style.display = 'none';
-    document.getElementById('wizardProgressArea').style.display = 'block';
-    document.getElementById('wizardProgressText').textContent = 'Starting...';
-    document.getElementById('wizardProgressBar').style.width = '0%';
+            // ---- STEP 2: Transcribe ----
+            const tProvider = document.getElementById(
+                "wizardTranscribeProvider",
+            ).value;
+            const tModel = document.getElementById(
+                "wizardTranscribeModel",
+            ).value;
+            saveTranscribePreferences(tProvider, tModel);
 
-    try {
-        // ---- STEP 1: Upload ----
-        if (!wizardState.uploadId) {
-            const fileInput = document.getElementById('wizardFileInput');
-            const urlInput = document.getElementById('wizardUrlInput');
-            const mediaIdInput = document.getElementById('wizardMediaIdInput');
+            document.getElementById("wizardProgressText").textContent =
+                "Step 2/3: Transcribing...";
 
-            document.getElementById('wizardProgressText').textContent = 'Step 1/3: Uploading...';
+            const tResponse = await fetch("/api/transcribe", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    upload_id: wizardState.uploadId,
+                    provider: tProvider,
+                    model: tModel,
+                }),
+            });
 
-            let response;
-            if (mediaIdInput && mediaIdInput.value) {
-                response = await fetch('/api/uploads/by-id', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({media_id: parseInt(mediaIdInput.value)})
-                });
-            } else if (fileInput.files[0]) {
-                const fd = new FormData();
-                fd.append('file', fileInput.files[0]);
-                response = await fetch('/api/uploads', { method: 'POST', body: fd });
-            } else if (urlInput.value) {
-                const fd = new FormData();
-                fd.append('url', urlInput.value);
-                response = await fetch('/api/uploads', { method: 'POST', body: fd });
-            } else {
-                throw new Error('Select a file, enter a URL, or provide a media ID');
-            }
-
-            if (!response.ok) {
-                let errMsg = 'Upload failed';
-                try { const e = await response.json(); errMsg = e.error || e.detail || errMsg; } catch(ex){}
+            if (!tResponse.ok) {
+                let errMsg = "Transcription failed";
+                try {
+                    const e = await tResponse.json();
+                    errMsg = e.error || e.detail || errMsg;
+                } catch (ex) {}
                 throw new Error(errMsg);
             }
-            const result = await response.json();
-            wizardState.uploadId = result.id;
+            const tResult = await tResponse.json();
+            wizardState.transcribeId = tResult.id;
+
+            // Poll transcription
+            await wizardPollSimple(
+                `/api/transcribe/${tResult.id}/status`,
+                "Transcribing...",
+            );
+
+            updateWizardProgress(66);
+
+            // ---- STEP 3: Format ----
+            const fModelId = document.getElementById("wizardFormatModel").value;
+
+            if (!fModelId) {
+                throw new Error("Please select a format model");
+            }
+
+            document.getElementById("wizardProgressText").textContent =
+                "Step 3/3: Formatting...";
+
+            const fResponse = await fetch("/api/format", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    transcribe_id: wizardState.transcribeId,
+                    model_id: parseInt(fModelId),
+                }),
+            });
+
+            if (!fResponse.ok) {
+                let errMsg = "Formatting failed";
+                try {
+                    const e = await fResponse.json();
+                    errMsg = e.error || e.detail || errMsg;
+                } catch (ex) {}
+                throw new Error(errMsg);
+            }
+            const fResult = await fResponse.json();
+            wizardState.contentId = fResult.id;
+
+            // Poll formatting
+            await wizardPollSimple(
+                `/api/format/${fResult.id}/status`,
+                "Formatting...",
+            );
+
+            updateWizardProgress(100);
+
+            // ---- DONE ----
+            document.getElementById("wizardProgressArea").style.display =
+                "none";
+            document.getElementById("wizardResultArea").style.display = "block";
+            btn.innerHTML = '<i class="bi bi-check-circle me-1"></i>Done';
+
+            // Refresh the uploads table in background
+            loadUploads();
+        } catch (error) {
+            document.getElementById("wizardProgressText").innerHTML =
+                '<span class="text-danger"><i class="bi bi-exclamation-triangle me-1"></i>' +
+                (error.message || "Unknown error") +
+                "</span>";
+            document.getElementById("wizardProgressBar").className =
+                "progress-bar bg-danger";
+            document.getElementById("wizardProgressBar").style.width = "100%";
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-play-fill me-1"></i>Retry';
         }
-        updateWizardProgress(33);
-
-        // ---- STEP 2: Transcribe ----
-        const tProvider = document.getElementById('wizardTranscribeProvider').value;
-        const tModel = document.getElementById('wizardTranscribeModel').value;
-        saveTranscribePreferences(tProvider, tModel);
-
-        document.getElementById('wizardProgressText').textContent = 'Step 2/3: Transcribing...';
-
-        const tResponse = await fetch('/api/transcribe', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({upload_id: wizardState.uploadId, provider: tProvider, model: tModel})
-        });
-
-        if (!tResponse.ok) {
-            let errMsg = 'Transcription failed';
-            try { const e = await tResponse.json(); errMsg = e.error || e.detail || errMsg; } catch(ex){}
-            throw new Error(errMsg);
-        }
-        const tResult = await tResponse.json();
-        wizardState.transcribeId = tResult.id;
-
-        // Poll transcription
-        await wizardPollSimple(`/api/transcribe/${tResult.id}/status`, 'Transcribing...');
-
-        updateWizardProgress(66);
-
-        // ---- STEP 3: Format ----
-        const fProvider = document.getElementById('wizardFormatProvider').value;
-        const fModel = document.getElementById('wizardFormatModel').value;
-        saveFormatPreferences(fProvider, fModel);
-
-        document.getElementById('wizardProgressText').textContent = 'Step 3/3: Formatting...';
-
-        const fResponse = await fetch('/api/format', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({transcribe_id: wizardState.transcribeId, provider: fProvider, model: fModel})
-        });
-
-        if (!fResponse.ok) {
-            let errMsg = 'Formatting failed';
-            try { const e = await fResponse.json(); errMsg = e.error || e.detail || errMsg; } catch(ex){}
-            throw new Error(errMsg);
-        }
-        const fResult = await fResponse.json();
-        wizardState.contentId = fResult.id;
-
-        // Poll formatting
-        await wizardPollSimple(`/api/format/${fResult.id}/status`, 'Formatting...');
-
-        updateWizardProgress(100);
-
-        // ---- DONE ----
-        document.getElementById('wizardProgressArea').style.display = 'none';
-        document.getElementById('wizardResultArea').style.display = 'block';
-        btn.innerHTML = '<i class="bi bi-check-circle me-1"></i>Done';
-
-        // Refresh the uploads table in background
-        loadUploads();
-
-    } catch (error) {
-        document.getElementById('wizardProgressText').innerHTML =
-            '<span class="text-danger"><i class="bi bi-exclamation-triangle me-1"></i>' + (error.message || 'Unknown error') + '</span>';
-        document.getElementById('wizardProgressBar').className = 'progress-bar bg-danger';
-        document.getElementById('wizardProgressBar').style.width = '100%';
-        btn.disabled = false;
-        btn.innerHTML = '<i class="bi bi-play-fill me-1"></i>Retry';
     }
-}
 
-function updateWizardProgress(pct) {
-    const bar = document.getElementById('wizardProgressBar');
-    // When pct==0 (progress N/A), show full-width animated bar as indeterminate
-    bar.style.width = (pct === 0) ? '100%' : pct + '%';
-    bar.className = 'progress-bar progress-bar-striped progress-bar-animated' + ((pct === 0) ? ' bg-info' : '');
-}
+    function updateWizardProgress(pct) {
+        const bar = document.getElementById("wizardProgressBar");
+        // When pct==0 (progress N/A), show full-width animated bar as indeterminate
+        bar.style.width = pct === 0 ? "100%" : pct + "%";
+        bar.className =
+            "progress-bar progress-bar-striped progress-bar-animated" +
+            (pct === 0 ? " bg-info" : "");
+    }
 
-async function wizardPollSimple(url, label) {
-    const timeoutMs = 2 * 60 * 60 * 1000; // 2 hours
-    const start = Date.now();
-    let progressKnown = false;
+    async function wizardPollSimple(url, label) {
+        const timeoutMs = 2 * 60 * 60 * 1000; // 2 hours
+        const start = Date.now();
+        let progressKnown = false;
 
-    while (Date.now() - start < timeoutMs) {
+        while (Date.now() - start < timeoutMs) {
+            try {
+                const response = await fetch(url);
+                const status = await response.json();
+                const pct = status.progress || 0;
+
+                if (pct > 0 && pct < 100) progressKnown = true;
+
+                if (progressKnown) {
+                    document.getElementById("wizardProgressText").textContent =
+                        label + " " + Math.round(pct) + "%";
+                    updateWizardProgress(Math.round(pct));
+                } else {
+                    const elapsed = Math.floor((Date.now() - start) / 1000);
+                    const t =
+                        elapsed >= 60
+                            ? Math.floor(elapsed / 60) +
+                              "m " +
+                              (elapsed % 60) +
+                              "s"
+                            : elapsed + "s";
+                    document.getElementById("wizardProgressText").textContent =
+                        label + " " + t + " elapsed (progress N/A)";
+                    updateWizardProgress(0);
+                }
+
+                if (status.status === "completed") return;
+                if (status.status === "error")
+                    throw new Error(status.error_message || "Operation failed");
+            } catch (e) {
+                if (
+                    e.message &&
+                    !e.message.startsWith("Operation failed") &&
+                    !e.message.startsWith("Unknown error")
+                ) {
+                    throw e; // network error etc
+                }
+                if (e.message) throw e;
+            }
+            await new Promise((r) => setTimeout(r, 2000));
+        }
+        throw new Error("Operation timed out after 2 hours");
+    }
+
+    function wizardViewResult() {
+        if (wizardState.contentId) {
+            viewTextById("content", wizardState.contentId);
+        } else if (wizardState.transcribeId) {
+            viewTextById("transcribe", wizardState.transcribeId);
+        }
+    }
+
+    async function wizardIndex() {
+        if (!wizardState.contentId) return;
         try {
-            const response = await fetch(url);
-            const status = await response.json();
-            const pct = status.progress || 0;
+            document.getElementById("wizardProgressText").textContent =
+                "Indexing...";
+            document.getElementById("wizardProgressArea").style.display =
+                "block";
+            updateWizardProgress(0);
 
-            if (pct > 0 && pct < 100) progressKnown = true;
+            const response = await fetch("/api/index", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ content_id: wizardState.contentId }),
+            });
 
-            if (progressKnown) {
-                document.getElementById('wizardProgressText').textContent = label + ' ' + Math.round(pct) + '%';
-                updateWizardProgress(Math.round(pct));
-            } else {
-                const elapsed = Math.floor((Date.now() - start) / 1000);
-                const t = elapsed >= 60 ? Math.floor(elapsed/60) + 'm ' + (elapsed%60) + 's' : elapsed + 's';
-                document.getElementById('wizardProgressText').textContent = label + ' ' + t + ' elapsed (progress N/A)';
-                updateWizardProgress(0);
+            updateWizardProgress(100);
+
+            if (!response.ok) {
+                let errMsg = "Indexing failed";
+                try {
+                    const e = await response.json();
+                    errMsg = e.error || e.detail || errMsg;
+                } catch (ex) {}
+                throw new Error(errMsg);
             }
 
-            if (status.status === 'completed') return;
-            if (status.status === 'error') throw new Error(status.error_message || 'Operation failed');
-        } catch (e) {
-            if (e.message && !e.message.startsWith('Operation failed') && !e.message.startsWith('Unknown error')) {
-                throw e; // network error etc
-            }
-            if (e.message) throw e;
+            document.getElementById("wizardProgressText").textContent =
+                "Indexed successfully!";
+            loadUploads();
+        } catch (error) {
+            document.getElementById("wizardProgressText").innerHTML =
+                '<span class="text-danger"><i class="bi bi-exclamation-triangle me-1"></i>' +
+                error.message +
+                "</span>";
+            document.getElementById("wizardProgressBar").className =
+                "progress-bar bg-danger";
         }
-        await new Promise(r => setTimeout(r, 2000));
     }
-    throw new Error('Operation timed out after 2 hours');
-}
-
-function wizardViewResult() {
-    if (wizardState.contentId) {
-        viewTextById('content', wizardState.contentId);
-    } else if (wizardState.transcribeId) {
-        viewTextById('transcribe', wizardState.transcribeId);
-    }
-}
-
-async function wizardIndex() {
-    if (!wizardState.contentId) return;
-    try {
-        document.getElementById('wizardProgressText').textContent = 'Indexing...';
-        document.getElementById('wizardProgressArea').style.display = 'block';
-        updateWizardProgress(0);
-
-        const response = await fetch('/api/index', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({content_id: wizardState.contentId})
-        });
-
-        updateWizardProgress(100);
-
-        if (!response.ok) {
-            let errMsg = 'Indexing failed';
-            try { const e = await response.json(); errMsg = e.error || e.detail || errMsg; } catch(ex){}
-            throw new Error(errMsg);
-        }
-
-        document.getElementById('wizardProgressText').textContent = 'Indexed successfully!';
-        loadUploads();
-    } catch (error) {
-        document.getElementById('wizardProgressText').innerHTML =
-            '<span class="text-danger"><i class="bi bi-exclamation-triangle me-1"></i>' + error.message + '</span>';
-        document.getElementById('wizardProgressBar').className = 'progress-bar bg-danger';
-    }
-}
-
 </script>
 {% endblock %}
-
-
-

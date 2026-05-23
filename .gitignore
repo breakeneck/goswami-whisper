@@ -50,3 +50,5 @@ build/
 *.py[cod]
 __pycache__/
 
+mysql_data/
+screenshots/
