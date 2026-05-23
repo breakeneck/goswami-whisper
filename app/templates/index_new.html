@@ -664,10 +664,15 @@
                         >
                             <span class="visually-hidden">Loading...</span>
                         </div>
-                        <p class="text-muted" id="progressStatus">
-                            Initializing...
-                        </p>
                     </div>
+                </div>
+                <div class="d-flex align-items-center gap-2" id="progressStatusRow">
+                    <p class="text-muted mb-0 flex-grow-1" id="progressStatus">
+                        Initializing...
+                    </p>
+                    <button type="button" class="btn btn-sm btn-outline-danger" id="cancelProgressBtn" style="display:none" onclick="cancelProgress()">
+                        <i class="bi bi-stop-lg"></i> Cancel
+                    </button>
                 </div>
                 <div id="streamingContent" style="display: none">
                     <div class="streaming-text" id="streamingText"></div>
@@ -1800,6 +1805,8 @@
         }
         document.getElementById("progressModalTitle").textContent = "Formatting...";
         document.getElementById("progressStatus").textContent = "Connecting to LLM...";
+        window._formatProvider = "";
+        window._formatModel = "";
         document.getElementById("progressContent").style.display = "none";
         document.getElementById("streamingContent").style.display = "block";
         const streamingText = document.getElementById("streamingText");
@@ -1808,6 +1815,9 @@
             document.getElementById("progressModal"),
         );
         progressModalInstance.show();
+
+        // Show cancel button for formatting
+        document.getElementById("cancelProgressBtn").style.display = "inline-block";
 
         const startTime = Date.now();
         let totalChars = 0;
@@ -1865,15 +1875,18 @@
 
                             if (data.input_length !== undefined) {
                                 inputLength = data.input_length;
+                                if (data.provider) window._formatProvider = data.provider;
+                                if (data.model) window._formatModel = data.model;
                             } else if (data.done) {
                                 const elapsed = Math.floor((Date.now() - startTime) / 1000);
                                 const m = Math.floor(elapsed / 60);
                                 const s = elapsed % 60;
                                 document.getElementById("progressStatus").textContent =
-                                    `Done — ${m}m ${s}s (${outputChars}/${inputLength} chars, ${inputLength > 0 ? Math.round((outputChars/inputLength)*100) : 0}%)`;
+                                    `Done — ${m}m ${s}s (${outputChars}/${inputLength} chars, ${inputLength > 0 ? Math.round((outputChars/inputLength)*100) : 0}%)${window._formatModel ? ' [' + window._formatModel + ']' : ''}`;
                                 streamingText.innerHTML +=
                                     '<br><strong style="color:#28a745">✓ Formatting complete.</strong>';
                                 streamingText.scrollTop = streamingText.scrollHeight;
+                                document.getElementById("cancelProgressBtn").style.display = "none";
                                 setTimeout(() => {
                                     clearTimeout(timeoutHandle);
                                     hideProgress();
@@ -1882,6 +1895,10 @@
                                 return;
                             } else if (data.error) {
                                 throw new Error(data.error);
+                            } else if (data.hallucination !== undefined) {
+                                streamingText.innerHTML +=
+                                    '<br><strong style="color:#ffc107">⚠️ ' + data.hallucination + '</strong>';
+                                streamingText.scrollTop = streamingText.scrollHeight;
                             } else if (data.chunk !== undefined) {
                                 outputChars += data.chunk.length;
                                 totalChars += data.chunk.length;
@@ -1897,9 +1914,14 @@
                             const m = Math.floor(elapsed / 60);
                             const s = elapsed % 60;
                             const pct = inputLength > 0 ? Math.round((outputChars / inputLength) * 100) : 0;
+                            const modelInfo = window._formatModel
+                                ? ` [${window._formatModel}]`
+                                : window._formatProvider
+                                ? ` [${window._formatProvider}]`
+                                : '';
                             const statusText = thinkingContent
-                                ? `Thinking... ${m}m ${s}s (${totalChars} chars, ${pct}%)`
-                                : `Formatting... ${m}m ${s}s (${outputChars} output / ${inputLength} input, ${pct}%)`;
+                                ? `Thinking... ${m}m ${s}s (${totalChars} chars, ${pct}%)${modelInfo}`
+                                : `Formatting... ${m}m ${s}s (${outputChars} output / ${inputLength} input, ${pct}%)${modelInfo}`;
                             document.getElementById("progressStatus").textContent = statusText;
                             streamingText.scrollTop = streamingText.scrollHeight;
                         } catch (e) {
@@ -1920,6 +1942,7 @@
                 return;
             }
             window._progressPollInterval = null;
+            document.getElementById("cancelProgressBtn").style.display = "none";
             hideProgress();
             showProgress("Formatting Error", error.message || "Unknown error");
             window._progressPollInterval = setTimeout(() => { hideProgress(); }, 10000);
@@ -2206,6 +2229,7 @@
         }
         document.getElementById("streamingContent").style.display = "none";
         document.getElementById("streamingText").innerHTML = "";
+        document.getElementById("cancelProgressBtn").style.display = "none";
         setTimeout(() => {
             document
                 .querySelectorAll(".modal-backdrop")
@@ -2213,6 +2237,23 @@
             if (document.body.classList.contains("modal-open"))
                 document.body.classList.remove("modal-open");
         }, 300);
+    }
+
+    function cancelProgress() {
+        // Abort the streaming fetch
+        if (window._progressPollInterval) {
+            if (typeof window._progressPollInterval.abort === "function") {
+                window._progressPollInterval.abort();
+            }
+            window._progressPollInterval = null;
+        }
+        document.getElementById("cancelProgressBtn").style.display = "none";
+        document.getElementById("progressStatus").textContent = "Cancelled.";
+        document.getElementById("streamingText").innerHTML +=
+            '<br><strong style="color:#dc3545">✖ Formatting cancelled.</strong>';
+        setTimeout(() => {
+            hideProgress();
+        }, 1500);
     }
 
     function updateProgressBar() {}

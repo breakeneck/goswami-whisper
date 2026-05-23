@@ -597,7 +597,12 @@ def format_with_streaming(content_id):
     done_flag = [False]
     error_msg = [None]
     full_text = []
+    abort_stream = [False]  # set by hallucination detector to kill the stream
     start_time = [None]
+
+    # Hallucination detection state (initialized in generate() after raw_text is available)
+    source_words = set()
+    _hall_scores = []
 
     # Track thinking state for streaming
     in_thinking = [False]
@@ -608,6 +613,7 @@ def format_with_streaming(content_id):
         FormatService.format_text() in a tight loop, so we simply append
         strings — the outer generator drains output_buffer afterwards."""
         import re
+        import re as _re
 
         full_text.append(text_chunk)
         segments = re.split(r"(</?think>)", text_chunk)
@@ -642,6 +648,27 @@ def format_with_streaming(content_id):
             elif in_thinking[0]:
                 thinking_buffer[0] += seg
             else:
+                # Hallucination check: compare output words against source words
+                if not abort_stream[0] and source_words:
+                    _words = _re.findall(r'\w+', seg.lower())
+                    if len(_words) >= 3:
+                        _overlap = sum(1 for w in _words if w in source_words) / len(_words)
+                        _hall_scores.append(_overlap)
+                        if len(_hall_scores) > 10:
+                            _hall_scores.pop(0)
+                        # Abort if 5+ consecutive segments score below 0.5 overlap
+                        if (len(_hall_scores) >= 5
+                                and all(s < 0.5 for s in _hall_scores[-5:])):
+                            abort_stream[0] = True
+                            output_buffer.append(
+                                ("data: " + json.dumps({"hallucination":
+                                    "Hallucination detected: output diverges from source text"}) + "\n\n").encode()
+                            )
+                            output_buffer.append(
+                                ("data: " + json.dumps({"error":
+                                    "Hallucination detected: output diverges from source text"}) + "\n\n").encode()
+                            )
+                            return
                 output_buffer.append(
                     ("data: " + json.dumps({"chunk": seg}) + "\n\n").encode()
                 )
@@ -656,6 +683,12 @@ def format_with_streaming(content_id):
     def generate():
         try:
             start_time[0] = time.time()
+
+            # Initialize hallucination detection with source text
+            import re as _re
+            # Populate the outer source_words set for use in stream_callback
+            source_words.clear()
+            source_words.update(_re.findall(r'\w+', raw_text.lower()))
 
             # Run formatting in a background thread while the generator loops,
             # draining output_buffer as new tokens arrive.
@@ -687,9 +720,13 @@ def format_with_streaming(content_id):
             worker = threading.Thread(target=_run_format, daemon=True)
             worker.start()
 
-            # Send input length first so frontend can calculate progress
+            # Send input length and model info first so frontend can calculate progress
             yield (
-                "data: " + json.dumps({"input_length": len(raw_text)}) + "\n\n"
+                "data: " + json.dumps({
+                    "input_length": len(raw_text),
+                    "provider": provider,
+                    "model": model_name
+                }) + "\n\n"
             ).encode()
 
             # Drain loop: yield buffered SSE data as it arrives
@@ -699,6 +736,9 @@ def format_with_streaming(content_id):
                     yield output_buffer.pop(0)
 
                 # If the worker has finished (done or error), break
+                if abort_stream[0]:
+                    done_flag[0] = True
+                    break
                 if exc[0] is not None:
                     error_msg[0] = str(exc[0])
                     done_flag[0] = True
