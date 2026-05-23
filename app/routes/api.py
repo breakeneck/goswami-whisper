@@ -737,6 +737,7 @@ def format_with_streaming(content_id):
 
                 # If the worker has finished (done or error), break
                 if abort_stream[0]:
+                    error_msg[0] = "Formatting cancelled"
                     done_flag[0] = True
                     break
                 if exc[0] is not None:
@@ -763,10 +764,17 @@ def format_with_streaming(content_id):
                 ).encode()
 
             if error_msg[0] is not None:
+                partial_text = FormatService._strip_think_tags("".join(full_text))
                 with flask_app.app_context():
                     content_db = Content.query.get(content_id)
-                    content_db.status = "error"
-                    content_db.error_message = error_msg[0]
+                    if abort_stream[0] and partial_text:
+                        # Save partial progress on cancel/hallucination
+                        content_db.text = partial_text
+                        content_db.status = "error"
+                        content_db.error_message = error_msg[0] + " (partial result saved)"
+                    else:
+                        content_db.status = "error"
+                        content_db.error_message = error_msg[0]
                     db.session.commit()
                 yield ("data: " + json.dumps({"error": error_msg[0]}) + "\n\n").encode()
                 return
@@ -789,10 +797,17 @@ def format_with_streaming(content_id):
             ).encode()
 
         except Exception as e:
+            partial_text = FormatService._strip_think_tags("".join(full_text))
             with flask_app.app_context():
                 content_db = Content.query.get(content_id)
-                content_db.status = "error"
-                content_db.error_message = str(e)
+                if isinstance(e, ConnectionError) or "Cancelled" in str(e) or abort_stream[0]:
+                    if partial_text:
+                        content_db.text = partial_text
+                    content_db.status = "error"
+                    content_db.error_message = str(e) + " (partial result saved)"
+                else:
+                    content_db.status = "error"
+                    content_db.error_message = str(e)
                 db.session.commit()
             yield ("data: " + json.dumps({"error": str(e)}) + "\n\n").encode()
 
