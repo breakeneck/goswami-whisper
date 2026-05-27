@@ -52,3 +52,5 @@ __pycache__/
 
 mysql_data/
 screenshots/
+
+preferences.ini
