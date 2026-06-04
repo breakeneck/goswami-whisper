@@ -1,0 +1,7 @@
+# Telegram bot dependencies
+python-telegram-bot>=22.0
+requests
+yt-dlp
+openai
+httpx
+psycopg2-binary
