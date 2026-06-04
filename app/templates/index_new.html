@@ -153,8 +153,7 @@
         box-shadow: 0 0 0 2px #dc3545;
     }
 </style>
-{% endblock %}
-{% block content %}
+{% endblock %} {% block content %}
 <div class="row">
     <!-- Search Results (hidden by default) -->
     <div class="col-12 mb-4" id="searchResults" style="display: none">
@@ -408,6 +407,9 @@
                         <option value="faster-whisper">Faster Whisper</option>
                         <option value="qwen3-asr">Qwen3-ASR</option>
                         <option value="parakeet">NVIDIA Parakeet</option>
+                        <option value="parakeet-remote">
+                            NVIDIA Parakeet (Remote)
+                        </option>
                     </select>
                 </div>
                 <div class="mb-3">
@@ -552,6 +554,9 @@
                                 <option value="parakeet">
                                     NVIDIA Parakeet
                                 </option>
+                                <option value="parakeet-remote">
+                                    NVIDIA Parakeet (Remote)
+                                </option>
                             </select>
                         </div>
                         <div class="col-md-6">
@@ -666,11 +671,20 @@
                         </div>
                     </div>
                 </div>
-                <div class="d-flex align-items-center gap-2" id="progressStatusRow">
+                <div
+                    class="d-flex align-items-center gap-2"
+                    id="progressStatusRow"
+                >
                     <p class="text-muted mb-0 flex-grow-1" id="progressStatus">
                         Initializing...
                     </p>
-                    <button type="button" class="btn btn-sm btn-outline-danger" id="cancelProgressBtn" style="display:none" onclick="cancelProgress()">
+                    <button
+                        type="button"
+                        class="btn btn-sm btn-outline-danger"
+                        id="cancelProgressBtn"
+                        style="display: none"
+                        onclick="cancelProgress()"
+                    >
                         <i class="bi bi-stop-lg"></i> Cancel
                     </button>
                 </div>
@@ -914,6 +928,7 @@
         });
 
         tbody.innerHTML = html;
+        initErrorPopovers();
     }
 
     function renderTranscribes(transcribes, uploadId) {
@@ -938,7 +953,7 @@
                 </td>
                 <td>${formatDuration(t.duration_seconds)}</td>
                 <td>
-                    ${renderStatus(t.status, t.progress)}
+                    ${renderStatus(t.status, t.progress, t.error_message)}
                 </td>
                 <td>${formatDate(t.created_at)}</td>
                 <td>
@@ -1024,7 +1039,7 @@
                 </td>
                 <td>${formatDuration(c.duration_seconds)}</td>
                 <td>
-                    ${renderStatus(c.status, c.progress)}
+                    ${renderStatus(c.status, c.progress, c.error_message)}
                 </td>
                 <td>
                     ${c.is_indexed ? '<span class="badge bg-success"><i class="bi bi-check"></i></span>' : '<span class="badge bg-secondary">No</span>'}
@@ -1064,7 +1079,7 @@
         return html;
     }
 
-    function renderStatus(status, progress) {
+    function renderStatus(status, progress, errorMessage) {
         if (status === "processing") {
             return `
             <div class="progress-container">
@@ -1080,7 +1095,42 @@
             completed: "bg-success",
             error: "bg-danger",
         };
-        return `<span class="badge ${statusClasses[status] || "bg-secondary"}">${status}</span>`;
+        const badge = `<span class="badge ${statusClasses[status] || "bg-secondary"}">${status}</span>`;
+        if (status === "error" && errorMessage) {
+            const popoverId =
+                "errpop_" + Math.random().toString(36).slice(2, 9);
+            const safeMsg = escapeHtml(errorMessage);
+            return `<span id="${popoverId}" class="badge ${statusClasses[status]} cursor-pointer" style="cursor:pointer;" data-bs-placement="top" data-error-message="${safeMsg}" tabindex="0">${status} <i class="bi bi-exclamation-circle"></i></span>`;
+        }
+        return badge;
+    }
+
+    // Initialize popovers on error badges after render
+    function initErrorPopovers() {
+        document
+            .querySelectorAll('.badge[data-bs-placement="top"]')
+            .forEach(function (el) {
+                if (el.dataset.bsPopover) return; // avoid double init
+                const em = el.dataset.errorMessage;
+                if (em) {
+                    var p = new bootstrap.Popover(el, {
+                        content: function () {
+                            var d = document.createElement("div");
+                            d.style.maxHeight = "300px";
+                            d.style.overflow = "auto";
+                            d.style.whiteSpace = "pre-wrap";
+                            d.style.wordBreak = "break-word";
+                            d.textContent = em;
+                            return d;
+                        },
+                        html: true,
+                        sanitize: false,
+                        placement: "top",
+                        trigger: "click focus",
+                    });
+                    el.dataset.bsPopover = "1";
+                }
+            });
     }
 
     function hasIndexedChild(upload) {
@@ -1316,11 +1366,14 @@
         const slider = document.getElementById("formatContextSlider");
         if (!slider) return;
         const display = document.getElementById("contextWindowDisplay");
-        const selectedDisplay = document.getElementById("selectedContextDisplay");
+        const selectedDisplay = document.getElementById(
+            "selectedContextDisplay",
+        );
         const value = parseInt(slider.value);
 
         if (display) display.textContent = formatTokenCount(value);
-        if (selectedDisplay) selectedDisplay.textContent = value.toLocaleString() + " tokens";
+        if (selectedDisplay)
+            selectedDisplay.textContent = value.toLocaleString() + " tokens";
 
         updateContextUsageBar();
     }
@@ -1329,12 +1382,16 @@
         const modelSelect = document.getElementById("formatModel");
         const selectedOption = modelSelect.options[modelSelect.selectedIndex];
         const modelContext = parseInt(selectedOption?.dataset?.context) || 0;
-        const modelContextDisplay = document.getElementById("modelContextDisplay");
+        const modelContextDisplay = document.getElementById(
+            "modelContextDisplay",
+        );
         const sliderMaxLabel = document.getElementById("sliderMaxLabel");
 
         if (modelContextDisplay) {
             modelContextDisplay.textContent =
-                modelContext > 0 ? modelContext.toLocaleString() + " tokens" : "Unknown";
+                modelContext > 0
+                    ? modelContext.toLocaleString() + " tokens"
+                    : "Unknown";
         }
 
         // Update slider max based on model context
@@ -1342,7 +1399,8 @@
         if (!slider) return;
         if (modelContext > 0) {
             slider.max = modelContext;
-            if (sliderMaxLabel) sliderMaxLabel.textContent = formatTokenCount(modelContext);
+            if (sliderMaxLabel)
+                sliderMaxLabel.textContent = formatTokenCount(modelContext);
             if (parseInt(slider.value) > modelContext) {
                 slider.value = modelContext;
                 updateContextSliderDisplay();
@@ -1803,8 +1861,10 @@
             } catch (e) {}
             progressModalInstance = null;
         }
-        document.getElementById("progressModalTitle").textContent = "Formatting...";
-        document.getElementById("progressStatus").textContent = "Connecting to LLM...";
+        document.getElementById("progressModalTitle").textContent =
+            "Formatting...";
+        document.getElementById("progressStatus").textContent =
+            "Connecting to LLM...";
         window._formatProvider = "";
         window._formatModel = "";
         document.getElementById("progressContent").style.display = "none";
@@ -1817,7 +1877,8 @@
         progressModalInstance.show();
 
         // Show cancel button for formatting
-        document.getElementById("cancelProgressBtn").style.display = "inline-block";
+        document.getElementById("cancelProgressBtn").style.display =
+            "inline-block";
 
         const startTime = Date.now();
         let totalChars = 0;
@@ -1835,25 +1896,36 @@
             abortController.abort();
             window._progressPollInterval = null;
             if (progressModalInstance) {
-                try { progressModalInstance.hide(); } catch (e) {}
+                try {
+                    progressModalInstance.hide();
+                } catch (e) {}
                 progressModalInstance = null;
             }
             document.getElementById("streamingContent").style.display = "none";
-            document.querySelectorAll(".modal-backdrop").forEach((b) => b.remove());
+            document
+                .querySelectorAll(".modal-backdrop")
+                .forEach((b) => b.remove());
             if (document.body.classList.contains("modal-open"))
                 document.body.classList.remove("modal-open");
-            showProgress("Formatting Timed Out", "Formatting exceeded 1 hour limit.");
-            window._progressPollInterval = setTimeout(() => { hideProgress(); }, 10000);
+            showProgress(
+                "Formatting Timed Out",
+                "Formatting exceeded 1 hour limit.",
+            );
+            window._progressPollInterval = setTimeout(() => {
+                hideProgress();
+            }, 10000);
         }, timeoutMs);
 
         try {
-            const response = await fetch(
-                `/api/format/${contentId}/stream`,
-                { method: "POST", signal: abortController.signal },
-            );
+            const response = await fetch(`/api/format/${contentId}/stream`, {
+                method: "POST",
+                signal: abortController.signal,
+            });
 
             if (!response.ok) {
-                throw new Error(`Server returned ${response.status}: ${response.statusText}`);
+                throw new Error(
+                    `Server returned ${response.status}: ${response.statusText}`,
+                );
             }
 
             const reader = response.body.getReader();
@@ -1875,18 +1947,27 @@
 
                             if (data.input_length !== undefined) {
                                 inputLength = data.input_length;
-                                if (data.provider) window._formatProvider = data.provider;
-                                if (data.model) window._formatModel = data.model;
+                                if (data.provider)
+                                    window._formatProvider = data.provider;
+                                if (data.model)
+                                    window._formatModel = data.model;
                             } else if (data.done) {
-                                const elapsed = Math.floor((Date.now() - startTime) / 1000);
+                                const elapsed = Math.floor(
+                                    (Date.now() - startTime) / 1000,
+                                );
                                 const m = Math.floor(elapsed / 60);
                                 const s = elapsed % 60;
-                                document.getElementById("progressStatus").textContent =
-                                    `Done — ${m}m ${s}s (${outputChars}/${inputLength} chars, ${inputLength > 0 ? Math.round((outputChars/inputLength)*100) : 0}%)${window._formatModel ? ' [' + window._formatModel + ']' : ''}`;
+                                document.getElementById(
+                                    "progressStatus",
+                                ).textContent =
+                                    `Done — ${m}m ${s}s (${outputChars}/${inputLength} chars, ${inputLength > 0 ? Math.round((outputChars / inputLength) * 100) : 0}%)${window._formatModel ? " [" + window._formatModel + "]" : ""}`;
                                 streamingText.innerHTML +=
                                     '<br><strong style="color:#28a745">✓ Formatting complete.</strong>';
-                                streamingText.scrollTop = streamingText.scrollHeight;
-                                document.getElementById("cancelProgressBtn").style.display = "none";
+                                streamingText.scrollTop =
+                                    streamingText.scrollHeight;
+                                document.getElementById(
+                                    "cancelProgressBtn",
+                                ).style.display = "none";
                                 setTimeout(() => {
                                     clearTimeout(timeoutHandle);
                                     hideProgress();
@@ -1897,33 +1978,54 @@
                                 throw new Error(data.error);
                             } else if (data.hallucination !== undefined) {
                                 streamingText.innerHTML +=
-                                    '<br><strong style="color:#ffc107">⚠️ ' + data.hallucination + '</strong>';
-                                streamingText.scrollTop = streamingText.scrollHeight;
+                                    '<br><strong style="color:#ffc107">⚠️ ' +
+                                    data.hallucination +
+                                    "</strong>";
+                                streamingText.scrollTop =
+                                    streamingText.scrollHeight;
                             } else if (data.chunk !== undefined) {
                                 outputChars += data.chunk.length;
                                 totalChars += data.chunk.length;
-                                _appendStreamingText(streamingText, data.chunk, "content");
+                                _appendStreamingText(
+                                    streamingText,
+                                    data.chunk,
+                                    "content",
+                                );
                             } else if (data.thinking !== undefined) {
                                 thinkingContent += data.thinking;
                                 totalChars += data.thinking.length;
-                                _appendStreamingText(streamingText, data.thinking, "thinking");
+                                _appendStreamingText(
+                                    streamingText,
+                                    data.thinking,
+                                    "thinking",
+                                );
                             }
 
                             // Update status with progress
-                            const elapsed = Math.floor((Date.now() - startTime) / 1000);
+                            const elapsed = Math.floor(
+                                (Date.now() - startTime) / 1000,
+                            );
                             const m = Math.floor(elapsed / 60);
                             const s = elapsed % 60;
-                            const pct = inputLength > 0 ? Math.round((outputChars / inputLength) * 100) : 0;
+                            const pct =
+                                inputLength > 0
+                                    ? Math.round(
+                                          (outputChars / inputLength) * 100,
+                                      )
+                                    : 0;
                             const modelInfo = window._formatModel
                                 ? ` [${window._formatModel}]`
                                 : window._formatProvider
-                                ? ` [${window._formatProvider}]`
-                                : '';
+                                  ? ` [${window._formatProvider}]`
+                                  : "";
                             const statusText = thinkingContent
                                 ? `Thinking... ${m}m ${s}s (${totalChars} chars, ${pct}%)${modelInfo}`
                                 : `Formatting... ${m}m ${s}s (${outputChars} output / ${inputLength} input, ${pct}%)${modelInfo}`;
-                            document.getElementById("progressStatus").textContent = statusText;
-                            streamingText.scrollTop = streamingText.scrollHeight;
+                            document.getElementById(
+                                "progressStatus",
+                            ).textContent = statusText;
+                            streamingText.scrollTop =
+                                streamingText.scrollHeight;
                         } catch (e) {
                             // ignore partial JSON
                         }
@@ -1945,13 +2047,16 @@
             document.getElementById("cancelProgressBtn").style.display = "none";
             hideProgress();
             showProgress("Formatting Error", error.message || "Unknown error");
-            window._progressPollInterval = setTimeout(() => { hideProgress(); }, 10000);
+            window._progressPollInterval = setTimeout(() => {
+                hideProgress();
+            }, 10000);
         }
     }
 
     function _appendStreamingText(container, text, type) {
         const span = document.createElement("span");
-        span.className = type === "thinking" ? "streaming-thinking" : "streaming-content";
+        span.className =
+            type === "thinking" ? "streaming-thinking" : "streaming-content";
         span.textContent = text;
         container.appendChild(span);
     }

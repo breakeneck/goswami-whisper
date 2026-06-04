@@ -1,12 +1,13 @@
+import logging
 import os
 import subprocess
-import time
 import threading
+import time
 
+import tqdm
 import whisper
 import whisper.transcribe
 import yt_dlp
-import tqdm
 
 
 class TqdmProgressTracker:
@@ -32,24 +33,44 @@ class TqdmProgressTracker:
                 return result
 
         return ProgressTqdm(*args, **kwargs)
+
+
 class WhisperService:
     """Service for transcribing audio/video files using Whisper."""
-    VALID_MODELS = ['tiny', 'base', 'small', 'medium', 'large']
+
+    VALID_MODELS = ["tiny", "base", "small", "medium", "large"]
+
     @staticmethod
     def get_audio_duration(file_path: str) -> float:
         """Get audio duration in seconds using ffprobe."""
         try:
             result = subprocess.run(
-                ['ffprobe', '-v', 'error', '-show_entries', 'format=duration',
-                 '-of', 'default=noprint_wrappers=1:nokey=1', file_path],
-                capture_output=True, text=True
+                [
+                    "ffprobe",
+                    "-v",
+                    "error",
+                    "-show_entries",
+                    "format=duration",
+                    "-of",
+                    "default=noprint_wrappers=1:nokey=1",
+                    file_path,
+                ],
+                capture_output=True,
+                text=True,
             )
             return float(result.stdout.strip())
         except Exception:
             return 0.0
+
     @staticmethod
-    def _update_progress_in_db(app, transcription_id: int, progress: float, current_pos: float = None,
-                                duration: float = None, status_check: str = None):
+    def _update_progress_in_db(
+        app,
+        transcription_id: int,
+        progress: float,
+        current_pos: float = None,
+        duration: float = None,
+        status_check: str = None,
+    ):
         """
         Update progress in database using raw SQL to avoid session conflicts.
         Args:
@@ -61,6 +82,7 @@ class WhisperService:
             status_check: Only update if status matches this value (optional)
         """
         from sqlalchemy import text
+
         from app import db
 
         def do_update():
@@ -69,34 +91,70 @@ class WhisperService:
                 if status_check:
                     if current_pos is not None and duration is not None:
                         conn.execute(
-                            text("UPDATE transcriptions SET progress = :progress, current_position = :pos, duration_seconds = :dur WHERE id = :id AND status = :status"),
-                            {"progress": progress, "pos": current_pos, "dur": duration, "id": transcription_id, "status": status_check}
+                            text(
+                                "UPDATE transcriptions SET progress = :progress, current_position = :pos, duration_seconds = :dur WHERE id = :id AND status = :status"
+                            ),
+                            {
+                                "progress": progress,
+                                "pos": current_pos,
+                                "dur": duration,
+                                "id": transcription_id,
+                                "status": status_check,
+                            },
                         )
                     elif current_pos is not None:
                         conn.execute(
-                            text("UPDATE transcriptions SET progress = :progress, current_position = :pos WHERE id = :id AND status = :status"),
-                            {"progress": progress, "pos": current_pos, "id": transcription_id, "status": status_check}
+                            text(
+                                "UPDATE transcriptions SET progress = :progress, current_position = :pos WHERE id = :id AND status = :status"
+                            ),
+                            {
+                                "progress": progress,
+                                "pos": current_pos,
+                                "id": transcription_id,
+                                "status": status_check,
+                            },
                         )
                     else:
                         conn.execute(
-                            text("UPDATE transcriptions SET progress = :progress WHERE id = :id AND status = :status"),
-                            {"progress": progress, "id": transcription_id, "status": status_check}
+                            text(
+                                "UPDATE transcriptions SET progress = :progress WHERE id = :id AND status = :status"
+                            ),
+                            {
+                                "progress": progress,
+                                "id": transcription_id,
+                                "status": status_check,
+                            },
                         )
                 else:
                     if current_pos is not None and duration is not None:
                         conn.execute(
-                            text("UPDATE transcriptions SET progress = :progress, current_position = :pos, duration_seconds = :dur WHERE id = :id"),
-                            {"progress": progress, "pos": current_pos, "dur": duration, "id": transcription_id}
+                            text(
+                                "UPDATE transcriptions SET progress = :progress, current_position = :pos, duration_seconds = :dur WHERE id = :id"
+                            ),
+                            {
+                                "progress": progress,
+                                "pos": current_pos,
+                                "dur": duration,
+                                "id": transcription_id,
+                            },
                         )
                     elif current_pos is not None:
                         conn.execute(
-                            text("UPDATE transcriptions SET progress = :progress, current_position = :pos WHERE id = :id"),
-                            {"progress": progress, "pos": current_pos, "id": transcription_id}
+                            text(
+                                "UPDATE transcriptions SET progress = :progress, current_position = :pos WHERE id = :id"
+                            ),
+                            {
+                                "progress": progress,
+                                "pos": current_pos,
+                                "id": transcription_id,
+                            },
                         )
                     else:
                         conn.execute(
-                            text("UPDATE transcriptions SET progress = :progress WHERE id = :id"),
-                            {"progress": progress, "id": transcription_id}
+                            text(
+                                "UPDATE transcriptions SET progress = :progress WHERE id = :id"
+                            ),
+                            {"progress": progress, "id": transcription_id},
                         )
                 conn.commit()
 
@@ -104,11 +162,15 @@ class WhisperService:
             # Always push a new app context since threads don't share context
             with app.app_context():
                 do_update()
-                print(f"Progress update: id={transcription_id}, progress={progress:.1f}%, status_check={status_check}")
+                print(
+                    f"Progress update: id={transcription_id}, progress={progress:.1f}%, status_check={status_check}"
+                )
         except Exception as e:
             import logging
+
             logging.error(f"Progress update failed: {e}")
             print(f"Progress update FAILED: {e}")
+
     @staticmethod
     def compress_audio_for_api(file_path: str, max_size_mb: int = 24) -> str:
         """
@@ -134,31 +196,62 @@ class WhisperService:
         base_name = os.path.splitext(file_path)[0]
         compressed_path = f"{base_name}_compressed.mp3"
         try:
-            subprocess.run([
-                'ffmpeg', '-y', '-i', file_path,
-                '-codec:a', 'libmp3lame', '-b:a', f'{target_bitrate}k',
-                '-ac', '1',  # Mono
-                '-ar', '16000',  # 16kHz sample rate (sufficient for speech)
-                compressed_path
-            ], capture_output=True, check=True)
+            subprocess.run(
+                [
+                    "ffmpeg",
+                    "-y",
+                    "-i",
+                    file_path,
+                    "-codec:a",
+                    "libmp3lame",
+                    "-b:a",
+                    f"{target_bitrate}k",
+                    "-ac",
+                    "1",  # Mono
+                    "-ar",
+                    "16000",  # 16kHz sample rate (sufficient for speech)
+                    compressed_path,
+                ],
+                capture_output=True,
+                check=True,
+            )
             # Verify the compressed file is small enough
-            if os.path.exists(compressed_path) and os.path.getsize(compressed_path) <= max_size_bytes:
+            if (
+                os.path.exists(compressed_path)
+                and os.path.getsize(compressed_path) <= max_size_bytes
+            ):
                 return compressed_path
             else:
                 # If still too big, try more aggressive compression
-                subprocess.run([
-                    'ffmpeg', '-y', '-i', file_path,
-                    '-codec:a', 'libmp3lame', '-b:a', '32k',
-                    '-ac', '1', '-ar', '16000',
-                    compressed_path
-                ], capture_output=True, check=True)
+                subprocess.run(
+                    [
+                        "ffmpeg",
+                        "-y",
+                        "-i",
+                        file_path,
+                        "-codec:a",
+                        "libmp3lame",
+                        "-b:a",
+                        "32k",
+                        "-ac",
+                        "1",
+                        "-ar",
+                        "16000",
+                        compressed_path,
+                    ],
+                    capture_output=True,
+                    check=True,
+                )
                 if os.path.exists(compressed_path):
                     return compressed_path
         except Exception:
             pass
         return file_path  # Return original if compression fails
+
     @staticmethod
-    def transcribe_file(file_path: str, model_name: str = None, transcription_id: int = None, app=None) -> str:
+    def transcribe_file(
+        file_path: str, model_name: str = None, transcription_id: int = None, app=None
+    ) -> str:
         """
         Transcribe an audio/video file using local Whisper.
         Args:
@@ -181,13 +274,13 @@ class WhisperService:
         # Use provided model or fall back to config default
         if model_name is None:
             if app:
-                model_name = app.config.get('WHISPER_MODEL', 'base')
+                model_name = app.config.get("WHISPER_MODEL", "base")
             else:
-                model_name = 'base'
+                model_name = "base"
 
         # Validate model name
         if model_name not in WhisperService.VALID_MODELS:
-            model_name = 'base'
+            model_name = "base"
 
         # Get audio duration for progress tracking
         duration = WhisperService.get_audio_duration(file_path)
@@ -195,9 +288,11 @@ class WhisperService:
         # Update initial duration in database
         if transcription_id and app:
             WhisperService._update_progress_in_db(
-                app, transcription_id, 0.0,
+                app,
+                transcription_id,
+                0.0,
                 current_pos=0.0,
-                duration=duration if duration > 0 else None
+                duration=duration if duration > 0 else None,
             )
 
         # Load local Whisper model
@@ -219,9 +314,11 @@ class WhisperService:
                 if transcription_id and app:
                     current_pos = (progress / 100.0) * duration if duration > 0 else 0.0
                     WhisperService._update_progress_in_db(
-                        app, transcription_id, progress,
+                        app,
+                        transcription_id,
+                        progress,
                         current_pos=current_pos,
-                        status_check='transcribing'
+                        status_check="transcribing",
                     )
                     last_db_progress[0] = progress
 
@@ -229,7 +326,7 @@ class WhisperService:
 
         # Transcribe using local Whisper with progress tracking
         # Patch tqdm in multiple places to ensure we capture progress
-        original_whisper_tqdm = getattr(whisper.transcribe, 'tqdm', None)
+        original_whisper_tqdm = getattr(whisper.transcribe, "tqdm", None)
         original_tqdm_tqdm = tqdm.tqdm
 
         print(f"[DEBUG] original_tqdm in whisper.transcribe: {original_whisper_tqdm}")
@@ -255,7 +352,7 @@ class WhisperService:
                 language="ru",
                 task="transcribe",
                 initial_prompt=initial_prompt,
-                condition_on_previous_text=False
+                condition_on_previous_text=False,
             )
         except Exception as e:
             print(f"Transcription error: {e}")
@@ -269,12 +366,15 @@ class WhisperService:
         # Final progress update
         if transcription_id and app:
             WhisperService._update_progress_in_db(
-                app, transcription_id, 100.0,
-                current_pos=duration if duration > 0 else None
+                app,
+                transcription_id,
+                100.0,
+                current_pos=duration if duration > 0 else None,
             )
 
         print(f"Local Whisper transcription complete")
         return result["text"]
+
     @staticmethod
     def download_from_url(url: str, output_dir: str) -> str:
         """
@@ -287,21 +387,23 @@ class WhisperService:
         """
         os.makedirs(output_dir, exist_ok=True)
         ydl_opts = {
-            'format': 'bestaudio/best',
-            'outtmpl': os.path.join(output_dir, '%(title)s.%(ext)s'),
-            'postprocessors': [{
-                'key': 'FFmpegExtractAudio',
-                'preferredcodec': 'mp3',
-                'preferredquality': '192',
-            }],
-            'quiet': True,
-            'no_warnings': True,
+            "format": "bestaudio/best",
+            "outtmpl": os.path.join(output_dir, "%(title)s.%(ext)s"),
+            "postprocessors": [
+                {
+                    "key": "FFmpegExtractAudio",
+                    "preferredcodec": "mp3",
+                    "preferredquality": "192",
+                }
+            ],
+            "quiet": True,
+            "no_warnings": True,
         }
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(url, download=True)
             filename = ydl.prepare_filename(info)
             base_name = os.path.splitext(filename)[0]
-            mp3_path = base_name + '.mp3'
+            mp3_path = base_name + ".mp3"
             if os.path.exists(mp3_path):
                 return mp3_path
             elif os.path.exists(filename):

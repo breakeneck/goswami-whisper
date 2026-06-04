@@ -19,7 +19,7 @@ from app import create_app
 
 app = create_app()
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     print("=" * 60)
     print("Goswami Whisper - Vedic Lecture Transcription System")
     print("=" * 60)
@@ -27,4 +27,4 @@ if __name__ == '__main__':
     print("Access the web interface at: http://localhost:5003")
     print("\n" + "=" * 60)
 
-    app.run(host='0.0.0.0', port=5003, debug=True)
+    app.run(host="0.0.0.0", port=5003, debug=True, use_reloader=False)

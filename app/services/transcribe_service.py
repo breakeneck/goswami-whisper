@@ -1,16 +1,18 @@
 """Service for transcribing audio/video files using various providers."""
 
+import logging
 import os
 import subprocess
-import time
 import threading
-from typing import Optional, Callable
+import time
+from typing import Callable, Optional
 
+import tqdm
 import whisper
 import whisper.transcribe
 import yt_dlp
-import tqdm
 from openai import OpenAI
+
 from app.services.whisper_service import WhisperService
 
 
@@ -42,18 +44,27 @@ class TqdmProgressTracker:
 class TranscribeService:
     """Service for transcribing audio/video files."""
 
-    WHISPER_MODELS = ['whisper-1', 'medium', 'large', 'large-v3']
-    FASTER_WHISPER_MODELS = ['medium', 'large-v2', 'large-v3', 'large-v3-turbo']
-    QWEN3_ASR_MODELS = [os.environ.get('QWEN3_ASR_MODEL', 'Qwen/Qwen3-ASR-1.7B')]
+    WHISPER_MODELS = ["whisper-1", "medium", "large", "large-v3"]
+    FASTER_WHISPER_MODELS = ["medium", "large-v2", "large-v3", "large-v3-turbo"]
+    QWEN3_ASR_MODELS = [os.environ.get("QWEN3_ASR_MODEL", "Qwen/Qwen3-ASR-1.7B")]
 
     @staticmethod
     def get_audio_duration(file_path: str) -> float:
         """Get audio duration in seconds using ffprobe."""
         try:
             result = subprocess.run(
-                ['ffprobe', '-v', 'error', '-show_entries', 'format=duration',
-                 '-of', 'default=noprint_wrappers=1:nokey=1', file_path],
-                capture_output=True, text=True
+                [
+                    "ffprobe",
+                    "-v",
+                    "error",
+                    "-show_entries",
+                    "format=duration",
+                    "-of",
+                    "default=noprint_wrappers=1:nokey=1",
+                    file_path,
+                ],
+                capture_output=True,
+                text=True,
             )
             return float(result.stdout.strip())
         except Exception:
@@ -64,7 +75,7 @@ class TranscribeService:
         file_path: str,
         provider: str,
         model: str,
-        progress_callback: Optional[Callable[[float], None]] = None
+        progress_callback: Optional[Callable[[float], None]] = None,
     ) -> str:
         """
         Transcribe an audio/video file.
@@ -78,14 +89,26 @@ class TranscribeService:
         Returns:
             Transcribed text
         """
-        if provider == 'whisper':
-            return TranscribeService._transcribe_with_whisper(file_path, model, progress_callback)
-        elif provider == 'faster-whisper':
-            return TranscribeService._transcribe_with_faster_whisper(file_path, model, progress_callback)
-        elif provider == 'qwen3-asr':
-            return TranscribeService._transcribe_with_qwen3_asr(file_path, model, progress_callback)
-        elif provider == 'parakeet':
-            return TranscribeService._transcribe_with_parakeet(file_path, model, progress_callback)
+        if provider == "whisper":
+            return TranscribeService._transcribe_with_whisper(
+                file_path, model, progress_callback
+            )
+        elif provider == "faster-whisper":
+            return TranscribeService._transcribe_with_faster_whisper(
+                file_path, model, progress_callback
+            )
+        elif provider == "qwen3-asr":
+            return TranscribeService._transcribe_with_qwen3_asr(
+                file_path, model, progress_callback
+            )
+        elif provider == "parakeet":
+            return TranscribeService._transcribe_with_parakeet(
+                file_path, model, progress_callback
+            )
+        elif provider == "parakeet-remote":
+            return TranscribeService._transcribe_with_parakeet_remote(
+                file_path, model, progress_callback
+            )
         else:
             raise ValueError(f"Unknown provider: {provider}")
 
@@ -93,16 +116,18 @@ class TranscribeService:
     def _transcribe_with_whisper(
         file_path: str,
         model_name: str,
-        progress_callback: Optional[Callable[[float], None]] = None
+        progress_callback: Optional[Callable[[float], None]] = None,
     ) -> str:
         """Transcribe using OpenAI Whisper (local or API)."""
         # Validate model name
         if model_name not in TranscribeService.WHISPER_MODELS:
-            model_name = 'medium'
+            model_name = "medium"
 
         # Use OpenAI API for whisper-1 model
-        if model_name == 'whisper-1':
-            return TranscribeService._transcribe_with_openai_api(file_path, progress_callback)
+        if model_name == "whisper-1":
+            return TranscribeService._transcribe_with_openai_api(
+                file_path, progress_callback
+            )
 
         # Get audio duration for progress tracking
         duration = TranscribeService.get_audio_duration(file_path)
@@ -127,7 +152,7 @@ class TranscribeService:
         progress_tracker = TqdmProgressTracker(callback=on_progress)
 
         # Patch tqdm to capture progress
-        original_whisper_tqdm = getattr(whisper.transcribe, 'tqdm', None)
+        original_whisper_tqdm = getattr(whisper.transcribe, "tqdm", None)
         original_tqdm_tqdm = tqdm.tqdm
 
         try:
@@ -166,9 +191,12 @@ class TranscribeService:
 
         # Free GPU memory
         del model
-        import gc; gc.collect()
+        import gc
+
+        gc.collect()
         try:
             import torch
+
             if torch.cuda.is_available():
                 torch.cuda.empty_cache()
         except Exception:
@@ -179,39 +207,40 @@ class TranscribeService:
 
     @staticmethod
     def _transcribe_with_openai_api(
-        file_path: str,
-        progress_callback: Optional[Callable[[float], None]] = None
+        file_path: str, progress_callback: Optional[Callable[[float], None]] = None
     ) -> str:
         """Transcribe using OpenAI Whisper API (whisper-1 model online)."""
         from flask import current_app
-        
+
         # Get API key from config
-        api_key = current_app.config.get('OPENAI_API_KEY')
+        api_key = current_app.config.get("OPENAI_API_KEY")
         if not api_key:
             raise ValueError("OpenAI API key is not configured")
-        
+
         # Compress audio for API (OpenAI has 25MB limit)
-        compressed_file = WhisperService.compress_audio_for_api(file_path, max_size_mb=24)
-        
+        compressed_file = WhisperService.compress_audio_for_api(
+            file_path, max_size_mb=24
+        )
+
         print(f"Starting OpenAI Whisper API transcription for: {file_path}")
-        
+
         if progress_callback:
             progress_callback(10.0)
-        
+
         # Create OpenAI client and transcribe
         client = OpenAI(api_key=api_key)
-        
+
         with open(compressed_file, "rb") as audio_file:
             response = client.audio.transcriptions.create(
                 model="whisper-1",
                 file=audio_file,
                 language="ru",
-                response_format="text"
+                response_format="text",
             )
-        
+
         if progress_callback:
             progress_callback(100.0)
-        
+
         print(f"OpenAI Whisper API transcription complete")
         return response
 
@@ -219,17 +248,19 @@ class TranscribeService:
     def _transcribe_with_faster_whisper(
         file_path: str,
         model_name: str,
-        progress_callback: Optional[Callable[[float], None]] = None
+        progress_callback: Optional[Callable[[float], None]] = None,
     ) -> str:
         """Transcribe using Faster Whisper."""
         try:
             from faster_whisper import WhisperModel
         except ImportError:
-            raise ImportError("faster-whisper is not installed. Run: pip install faster-whisper")
+            raise ImportError(
+                "faster-whisper is not installed. Run: pip install faster-whisper"
+            )
 
         # Validate model name
         if model_name not in TranscribeService.FASTER_WHISPER_MODELS:
-            model_name = 'medium'
+            model_name = "medium"
 
         # Get audio duration for progress tracking
         duration = TranscribeService.get_audio_duration(file_path)
@@ -278,7 +309,7 @@ class TranscribeService:
 
         # Collect all segments with progress tracking
         text_parts = []
-        total_duration = info.duration if hasattr(info, 'duration') else duration
+        total_duration = info.duration if hasattr(info, "duration") else duration
 
         for segment in segments:
             text_parts.append(segment.text)
@@ -291,9 +322,12 @@ class TranscribeService:
 
         # Free GPU memory
         del model
-        import gc; gc.collect()
+        import gc
+
+        gc.collect()
         try:
             import torch
+
             if torch.cuda.is_available():
                 torch.cuda.empty_cache()
         except Exception:
@@ -306,14 +340,16 @@ class TranscribeService:
     def _transcribe_with_qwen3_asr(
         file_path: str,
         model_name: str,
-        progress_callback: Optional[Callable[[float], None]] = None
+        progress_callback: Optional[Callable[[float], None]] = None,
     ) -> str:
         """Transcribe using Qwen3-ASR via qwen_asr."""
         try:
             import torch
             from qwen_asr import Qwen3ASRModel
         except ImportError:
-            raise ImportError("Qwen3-ASR requires qwen-asr and torch. Run: pip install qwen-asr torch")
+            raise ImportError(
+                "Qwen3-ASR requires qwen-asr and torch. Run: pip install qwen-asr torch"
+            )
 
         if model_name not in TranscribeService.QWEN3_ASR_MODELS:
             model_name = TranscribeService.QWEN3_ASR_MODELS[0]
@@ -350,9 +386,12 @@ class TranscribeService:
 
         # Free GPU memory
         del model
-        import gc; gc.collect()
+        import gc
+
+        gc.collect()
         try:
             import torch
+
             if torch.cuda.is_available():
                 torch.cuda.empty_cache()
         except Exception:
@@ -365,9 +404,7 @@ class TranscribeService:
 
     @staticmethod
     def _transcribe_with_parakeet(
-        file_path: str,
-        model_name: str,
-        progress_callback=None
+        file_path: str, model_name: str, progress_callback=None
     ) -> str:
         """Transcribe using NVIDIA Parakeet via its local OpenAI-compatible API.
 
@@ -375,6 +412,7 @@ class TranscribeService:
         providing progress updates after each chunk completes.
         """
         import tempfile
+
         from flask import current_app
 
         parakeet_models = [
@@ -388,13 +426,19 @@ class TranscribeService:
         # GPU port for fp16 model, CPU port for the rest
         parakeet_host = current_app.config.get("PARAKEET_HOST", "http://localhost:5092")
         if model_name == "grikdotnet/parakeet-tdt-0.6b-fp16":
-            parakeet_host = current_app.config.get("PARAKEET_GPU_HOST", "http://localhost:5093")
+            parakeet_host = current_app.config.get(
+                "PARAKEET_GPU_HOST", "http://localhost:5093"
+            )
 
         # Get audio duration to decide if we need chunking
         total_duration = TranscribeService.get_audio_duration(file_path)
-        chunk_duration = 90  # seconds per chunk — matches parakeet server's internal chunking
+        chunk_duration = (
+            90  # seconds per chunk — matches parakeet server's internal chunking
+        )
 
-        print(f"Starting Parakeet transcription ({model_name}) for: {file_path} ({total_duration:.0f}s)")
+        print(
+            f"Starting Parakeet transcription ({model_name}) for: {file_path} ({total_duration:.0f}s)"
+        )
 
         if progress_callback:
             progress_callback(0.0)
@@ -418,7 +462,9 @@ class TranscribeService:
             return response
 
         # For long audio: split into chunks with ffmpeg and transcribe each
-        num_chunks = int(total_duration / chunk_duration) + (1 if total_duration % chunk_duration > 0 else 0)
+        num_chunks = int(total_duration / chunk_duration) + (
+            1 if total_duration % chunk_duration > 0 else 0
+        )
         print(f"Splitting into {num_chunks} chunks for progress tracking")
 
         all_text = []
@@ -432,24 +478,39 @@ class TranscribeService:
                 chunk_path = os.path.join(tmpdir, f"chunk_{i:04d}.wav")
                 result = subprocess.run(
                     [
-                        "ffmpeg", "-nostdin", "-y", "-loglevel", "error",
-                        "-ss", str(start_offset),
-                        "-t", str(chunk_duration),
-                        "-i", file_path,
-                        "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le",
-                        chunk_path
+                        "ffmpeg",
+                        "-nostdin",
+                        "-y",
+                        "-loglevel",
+                        "error",
+                        "-ss",
+                        str(start_offset),
+                        "-t",
+                        str(chunk_duration),
+                        "-i",
+                        file_path,
+                        "-ac",
+                        "1",
+                        "-ar",
+                        "16000",
+                        "-c:a",
+                        "pcm_s16le",
+                        chunk_path,
                     ],
-                    capture_output=True, text=True
+                    capture_output=True,
+                    text=True,
                 )
                 if result.returncode == 0 and os.path.exists(chunk_path):
                     chunk_files.append(chunk_path)
                 else:
-                    print(f"Warning: ffmpeg failed for chunk {i+1}/{num_chunks}: {result.stderr}")
+                    print(
+                        f"Warning: ffmpeg failed for chunk {i + 1}/{num_chunks}: {result.stderr}"
+                    )
 
             # Transcribe each chunk
             actual_chunks = len(chunk_files)
             for i, chunk_path in enumerate(chunk_files):
-                print(f"Transcribing chunk {i+1}/{actual_chunks}...")
+                print(f"Transcribing chunk {i + 1}/{actual_chunks}...")
                 try:
                     with open(chunk_path, "rb") as audio_file:
                         chunk_text = client.audio.transcriptions.create(
@@ -460,7 +521,7 @@ class TranscribeService:
                     if chunk_text:
                         all_text.append(chunk_text.strip())
                 except Exception as e:
-                    print(f"Warning: chunk {i+1}/{actual_chunks} failed: {e}")
+                    print(f"Warning: chunk {i + 1}/{actual_chunks} failed: {e}")
 
                 # Report progress after each chunk
                 if progress_callback:
@@ -486,6 +547,154 @@ class TranscribeService:
         return " ".join(all_text)
 
     @staticmethod
+    def _restart_parakeet_container():
+        """Restart the remote parakeet Docker container to free memory."""
+        try:
+            subprocess.run(
+                ["docker", "restart", "parakeet"],
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
+            print("Parakeet container restarted successfully")
+        except Exception as e:
+            print(f"Warning: failed to restart parakeet container: {e}")
+
+    @staticmethod
+    def _transcribe_with_parakeet_remote(
+        file_path: str, model_name: str, progress_callback=None
+    ) -> str:
+        """Transcribe using remote NVIDIA Parakeet instance via direct HTTP.
+
+        Same logic as local parakeet but connects to a remote server
+        (e.g. on another machine) over the network.
+        """
+        import tempfile
+
+        from flask import current_app
+
+        parakeet_models = [
+            "parakeet-tdt-0.6b-v3",
+            "istupakov/parakeet-tdt-0.6b-v3-onnx",
+            "grikdotnet/parakeet-tdt-0.6b-fp16",
+        ]
+        if model_name not in parakeet_models:
+            model_name = "parakeet-tdt-0.6b-v3"
+
+        parakeet_host = current_app.config.get(
+            "PARAKEET_REMOTE_BASE_URL", "http://192.168.88.30:5092"
+        )
+
+        total_duration = TranscribeService.get_audio_duration(file_path)
+        chunk_duration = 90
+
+        print(
+            f"Starting Parakeet Remote transcription ({model_name}) for: {file_path} ({total_duration:.0f}s)"
+        )
+
+        if progress_callback:
+            progress_callback(0.0)
+
+        client = OpenAI(
+            base_url=f"{parakeet_host}/v1",
+            api_key="sk-no-key-required",
+        )
+
+        if total_duration <= 0 or total_duration <= chunk_duration:
+            with open(file_path, "rb") as audio_file:
+                response = client.audio.transcriptions.create(
+                    model=model_name,
+                    file=audio_file,
+                    response_format="text",
+                )
+            if progress_callback:
+                progress_callback(100.0)
+            print("Parakeet Remote transcription complete (single chunk)")
+            TranscribeService._restart_parakeet_container()
+            return response
+
+        num_chunks = int(total_duration / chunk_duration) + (
+            1 if total_duration % chunk_duration > 0 else 0
+        )
+        print(f"Splitting into {num_chunks} chunks for progress tracking")
+
+        all_text = []
+        tmpdir = tempfile.mkdtemp(prefix="parakeet_remote_chunks_")
+        chunk_files = []
+
+        try:
+            for i in range(num_chunks):
+                start_offset = i * chunk_duration
+                chunk_path = os.path.join(tmpdir, f"chunk_{i:04d}.wav")
+                result = subprocess.run(
+                    [
+                        "ffmpeg",
+                        "-nostdin",
+                        "-y",
+                        "-loglevel",
+                        "error",
+                        "-ss",
+                        str(start_offset),
+                        "-t",
+                        str(chunk_duration),
+                        "-i",
+                        file_path,
+                        "-ac",
+                        "1",
+                        "-ar",
+                        "16000",
+                        "-c:a",
+                        "pcm_s16le",
+                        chunk_path,
+                    ],
+                    capture_output=True,
+                    text=True,
+                )
+                if result.returncode == 0 and os.path.exists(chunk_path):
+                    chunk_files.append(chunk_path)
+                else:
+                    print(
+                        f"Warning: ffmpeg failed for chunk {i + 1}/{num_chunks}: {result.stderr}"
+                    )
+
+            actual_chunks = len(chunk_files)
+            for i, chunk_path in enumerate(chunk_files):
+                print(f"Transcribing chunk {i + 1}/{actual_chunks}...")
+                try:
+                    with open(chunk_path, "rb") as audio_file:
+                        chunk_text = client.audio.transcriptions.create(
+                            model=model_name,
+                            file=audio_file,
+                            response_format="text",
+                        )
+                    if chunk_text:
+                        all_text.append(chunk_text.strip())
+                except Exception as e:
+                    print(f"Warning: chunk {i + 1}/{actual_chunks} failed: {e}")
+
+                if progress_callback:
+                    progress = ((i + 1) / actual_chunks) * 100
+                    progress_callback(min(progress, 99.0))
+
+        finally:
+            for cp in chunk_files:
+                try:
+                    os.remove(cp)
+                except OSError:
+                    pass
+            try:
+                os.rmdir(tmpdir)
+            except OSError:
+                pass
+
+        if progress_callback:
+            progress_callback(100.0)
+
+        print(f"Parakeet Remote transcription complete ({actual_chunks} chunks)")
+        TranscribeService._restart_parakeet_container()
+        return " ".join(all_text)
+
+    @staticmethod
     def download_from_url(url: str, output_dir: str) -> str:
         """
         Download audio from a URL (supports YouTube and other platforms via yt-dlp).
@@ -500,29 +709,42 @@ class TranscribeService:
         os.makedirs(output_dir, exist_ok=True)
 
         ydl_opts = {
-            'format': 'bestaudio/best',
-            'outtmpl': os.path.join(output_dir, '%(title)s.%(ext)s'),
-            'postprocessors': [{
-                'key': 'FFmpegExtractAudio',
-                'preferredcodec': 'mp3',
-                'preferredquality': '192',
-            }],
-            'quiet': True,
-            'no_warnings': True,
+            "format": "bestaudio/best",
+            "outtmpl": os.path.join(output_dir, "%(title)s.%(ext)s"),
+            "postprocessors": [
+                {
+                    "key": "FFmpegExtractAudio",
+                    "preferredcodec": "mp3",
+                    "preferredquality": "192",
+                }
+            ],
+            "quiet": True,
+            "no_warnings": True,
         }
 
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            info = ydl.extract_info(url, download=True)
-            filename = ydl.prepare_filename(info)
-            base_name = os.path.splitext(filename)[0]
-            mp3_path = base_name + '.mp3'
+        try:
+            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                info = ydl.extract_info(url, download=True)
+                filename = ydl.prepare_filename(info)
+                base_name = os.path.splitext(filename)[0]
+                mp3_path = base_name + ".mp3"
 
-            if os.path.exists(mp3_path):
-                return mp3_path
-            elif os.path.exists(filename):
-                return filename
-            else:
-                files = [os.path.join(output_dir, f) for f in os.listdir(output_dir)]
-                if files:
-                    return max(files, key=os.path.getctime)
-                raise FileNotFoundError(f"Could not find downloaded file for {url}")
+                if os.path.exists(mp3_path):
+                    return mp3_path
+                elif os.path.exists(filename):
+                    return filename
+                else:
+                    files = [
+                        os.path.join(output_dir, f) for f in os.listdir(output_dir)
+                    ]
+                    if files:
+                        return max(files, key=os.path.getctime)
+                    raise FileNotFoundError(f"Could not find downloaded file for {url}")
+        except Exception as e:
+            import traceback
+
+            tb = traceback.format_exc()
+            logging.getLogger(__name__).error(
+                "download_from_url FAILED: %s\n%s", str(e), tb
+            )
+            raise
