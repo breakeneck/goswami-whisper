@@ -495,6 +495,11 @@ def process_formatting_async(
             content.status = "completed"
             content.progress = 100.0
             content.duration_seconds = duration
+            content.format_stats = {
+                "avg_speed": len(formatted_text) / duration if duration > 0 else 0,
+                "format_time": duration,
+                "model": f"{provider}/{model}",
+            }
             db.session.commit()
 
         except Exception as e:
@@ -563,6 +568,11 @@ def process_formatting_by_model_config(app, content_id, raw_text, model_config):
             content.status = "completed"
             content.progress = 100.0
             content.duration_seconds = duration
+            content.format_stats = {
+                "avg_speed": len(formatted_text) / duration if duration > 0 else 0,
+                "format_time": duration,
+                "model": f"{model_config.get('provider', '')}/{model_config.get('name', '')}",
+            }
             db.session.commit()
 
         except Exception as e:
@@ -793,6 +803,11 @@ def format_with_streaming(content_id):
                 content_db.text = final_text
                 content_db.status = "completed"
                 content_db.duration_seconds = duration
+                content_db.format_stats = {
+                    "avg_speed": len(final_text) / duration if duration > 0 else 0,
+                    "format_time": duration,
+                    "model": f"{provider}/{model_name}",
+                }
                 db.session.commit()
 
             yield (

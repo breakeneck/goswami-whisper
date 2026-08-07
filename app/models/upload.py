@@ -93,6 +93,7 @@ class Content(db.Model):
     error_message = db.Column(db.Text, nullable=True)
     is_indexed = db.Column(db.Boolean, default=False)
     duration_seconds = db.Column(db.Float, nullable=True)
+    format_stats = db.Column(db.JSON, nullable=True)  # {avg_speed: chars/sec, format_time: seconds}
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     def __repr__(self):
@@ -111,6 +112,7 @@ class Content(db.Model):
             'error_message': self.error_message,
             'is_indexed': self.is_indexed,
             'duration_seconds': self.duration_seconds,
+            'format_stats': self.format_stats,
             'created_at': self.created_at.isoformat() if self.created_at else None,
         }
 
