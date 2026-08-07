@@ -132,6 +132,38 @@ def _collapse_sequence_loops(words, max_period=8, min_repeat=3):
     return out
 
 
+def _collapse_glued_loop(word, max_unit=10, min_repeat=4, min_len=14):
+    """Collapse a glued (no-space, no-hyphen) repetition loop in one token.
+
+    Parakeet/Whisper occasionally get stuck and emit ONE giant token with a
+    short syllable sequence repeated to infinity and no spaces, e.g.::
+
+        Сатангхангхиакхиакхиакхиакхиакх...   (single token, "иакх" x N)
+
+    The whitespace rules (`collapse_repeated_words`, `_collapse_sequence_loops`,
+    `is_noise_block`) and the hyphen rule (`_collapse_hyphen_loop`) never fire
+    because there are no spaces or hyphens anywhere.  If a token is long enough
+    and its tail is >=min_repeat copies of the same short unit, keep the
+    prefix plus a single copy of that unit.
+    """
+    n = len(word)
+    if n < min_len:
+        return word
+
+    for p in range(1, min(max_unit, n // min_repeat) + 1):
+        # find how many full copies of the trailing unit directly precede the end
+        unit = word[-p:]
+        k = 1
+        end = n
+        while end - p >= 0 and word[end - p:end] == unit:
+            k += 1
+            end -= p
+        if k >= min_repeat:
+            return word[:end] + unit
+
+    return word
+
+
 # ------------------------
 # main cleaner
 # ------------------------
@@ -143,13 +175,13 @@ def clean_transcript(text: str) -> str:
     words = text.split()
 
     # 2. normalize each word: char-repeats, drop pure-noise words,
-    #    and collapse hyphen-joined repetition loops inside a single token
+    #    collapse hyphen-joined loops, and collapse glued (no-space) loops
     normalized = []
     for w in words:
         w = normalize_repeated_chars(w)
         if re.fullmatch(r"(.)\1{4,}", w):
             continue
-        normalized.append(_collapse_hyphen_loop(w))
+        normalized.append(_collapse_glued_loop(_collapse_hyphen_loop(w)))
 
     # 3. collapse space-separated repetition loops across the whole sequence
     words = _collapse_sequence_loops(normalized)
