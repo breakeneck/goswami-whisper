@@ -39,7 +39,7 @@ def create_app(config_class=None):
     app.register_blueprint(api_bp, url_prefix="/api")
 
     # Import models to register them
-    from app.models import Content, FormatModel, Transcribe, Upload
+    from app.models import Content, FormatModel, ProviderAccount, Transcribe, Upload
 
     # Create database tables
     with app.app_context():

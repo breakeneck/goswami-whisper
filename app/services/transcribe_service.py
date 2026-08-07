@@ -47,6 +47,12 @@ class TranscribeService:
     WHISPER_MODELS = ["whisper-1", "medium", "large", "large-v3"]
     FASTER_WHISPER_MODELS = ["medium", "large-v2", "large-v3", "large-v3-turbo"]
     QWEN3_ASR_MODELS = [os.environ.get("QWEN3_ASR_MODEL", "Qwen/Qwen3-ASR-1.7B")]
+    CRISPERWHISPER_MODELS = [
+        "nyralabs/CrisperWhisper2.0_large",
+        "nyralabs/CrisperWhisper2.0_turbo",
+        "nyralabs/CrisperWhisper2.0_medium",
+        "nyralabs/CrisperWhisper2.0_small",
+    ]
 
     @staticmethod
     def get_audio_duration(file_path: str) -> float:
@@ -107,6 +113,10 @@ class TranscribeService:
             )
         elif provider == "parakeet-remote":
             return TranscribeService._transcribe_with_parakeet_remote(
+                file_path, model, progress_callback
+            )
+        elif provider == "crisperwhisper":
+            return TranscribeService._transcribe_with_crisperwhisper(
                 file_path, model, progress_callback
             )
         else:
@@ -693,6 +703,167 @@ class TranscribeService:
         print(f"Parakeet Remote transcription complete ({actual_chunks} chunks)")
         TranscribeService._restart_parakeet_container()
         return " ".join(all_text)
+
+    @staticmethod
+    def _transcribe_with_crisperwhisper(
+        file_path: str,
+        model_name: str,
+        progress_callback: Optional[Callable[[float], None]] = None,
+    ) -> str:
+        """Transcribe using CrisperWhisper2.0 (nyralabs).
+
+        CrisperWhisper is an advanced Whisper variant with improved verbatim
+        transcription, word-level timestamps, and disfluency detection.
+        Uses CTranslate2 backend for fast inference on NVIDIA GPUs.
+
+        NOTE: crisperwhisper 2.0.1's own longform (continuation) path and
+        several acoustic segments return empty text in all modes. We therefore
+        chunk the audio into <30s windows ourselves (proven to work) and add an
+        overlap + retry fallback so a dropped segment is recovered instead of
+        silently lost.
+        """
+        import numpy as np
+        import soundfile as sf
+
+        try:
+            from crisperwhisper import CrisperWhisperModel
+        except ImportError:
+            raise ImportError(
+                "CrisperWhisper requires the crisperwhisper package. "
+                "Run: pip install 'crisperwhisper[ct2]' (NVIDIA GPU) or "
+                "pip install 'crisperwhisper[transformers]' (PyTorch)"
+            )
+
+        if model_name not in TranscribeService.CRISPERWHISPER_MODELS:
+            model_name = "nyralabs/CrisperWhisper2.0_large"
+
+        print(f"Loading CrisperWhisper model: {model_name}")
+        model_load_start = time.time()
+
+        # int8 on CPU, int8_float16 on CUDA — avoids the float16-on-CPU failure
+        use_cuda = False
+        try:
+            import torch
+
+            use_cuda = torch.cuda.is_available()
+        except Exception:
+            pass
+        compute_type = "int8_float16" if use_cuda else "int8"
+
+        # Pin to GPU 1 (leaves GPU 0 for vLLM). CrisperWhisper large int8
+        # needs ~1.5GB VRAM — fits in the ~4.4GB free on each GPU.
+        # NOTE: CrisperWhisper does NOT support tensor parallelism (multi-GPU
+        # model splitting like vLLM). It uses a single GPU, so we just pick
+        # one that has headroom.
+        device = "cuda" if use_cuda else "cpu"
+        device_index = [1] if use_cuda else 0
+
+        # CrisperWhisperModel accepts HuggingFace IDs directly
+        model = CrisperWhisperModel(
+            model_name, compute_type=compute_type, device=device, device_index=device_index
+        )
+
+        model_load_time = time.time() - model_load_start
+        print(f"CrisperWhisper model loaded in {model_load_time:.1f}s")
+
+        if progress_callback:
+            progress_callback(5.0)
+
+        # Load audio as mono 16kHz numpy (what the model expects)
+        audio, sr = sf.read(file_path, dtype="float32", always_2d=False)
+        if audio.ndim > 1:
+            audio = audio.mean(axis=1)
+        if sr != 16000:
+            # resample to 16k if needed
+            try:
+                import librosa
+
+                audio = librosa.resample(audio, orig_sr=sr, target_sr=16000)
+                sr = 16000
+            except Exception:
+                # fallback: simple linear resample via np.interp
+                new_len = int(len(audio) * 16000 / sr)
+                audio = np.interp(
+                    np.linspace(0, len(audio) - 1, new_len),
+                    np.arange(len(audio)),
+                    audio,
+                ).astype(np.float32)
+                sr = 16000
+
+        duration = len(audio) / sr
+        print(f"Starting CrisperWhisper transcription for: {file_path} ({duration:.0f}s)")
+
+        def _transcribe_segment(seg: np.ndarray) -> str:
+            """Transcribe a single <30s segment. Returns '' on empty."""
+            try:
+                r = model.transcribe(
+                    seg.astype(np.float32),
+                    sr=16000,
+                    language="ru",
+                    mode="intended",
+                    hallucination_mitigation=False,
+                    early_eot_recovery=False,
+                )
+                return (r.text or "").strip()
+            except Exception as e:
+                print(f"CrisperWhisper segment error: {e}")
+                return ""
+
+        CHUNK = 25.0  # seconds — safely below the 30s longform threshold
+        STRIDE = 20.0  # 5s overlap to recover boundary drops
+
+        # Short audio: single call, no chunking
+        if duration <= CHUNK:
+            text = _transcribe_segment(audio)
+            if progress_callback:
+                progress_callback(100.0)
+            TranscribeService._crisperwhisper_cleanup(model)
+            print("CrisperWhisper transcription complete")
+            return text
+
+        # Long audio: chunk with overlap + retry on empty segments
+        n_chunks = max(1, int((duration + (STRIDE - CHUNK)) / STRIDE) + 1)
+        parts: list[str] = []
+        for i in range(n_chunks):
+            start = int(i * STRIDE * sr)
+            end = int(min((i * STRIDE + CHUNK) * sr, len(audio)))
+            if end <= start:
+                break
+            seg = audio[start:end]
+            txt = _transcribe_segment(seg)
+            # Retry: widen the window (full stride overlap) on empty result
+            if not txt and i > 0:
+                wstart = int((i - 1) * STRIDE * sr)
+                seg = audio[wstart:end]
+                txt = _transcribe_segment(seg)
+            if txt:
+                parts.append(txt)
+            else:
+                print(f"Warning: CrisperWhisper chunk {i + 1}/{n_chunks} empty (unrecoverable)")
+            if progress_callback:
+                progress_callback(min((i + 1) / n_chunks * 100, 99.0))
+
+        if progress_callback:
+            progress_callback(100.0)
+
+        TranscribeService._crisperwhisper_cleanup(model)
+        print("CrisperWhisper transcription complete")
+        return " ".join(parts)
+
+    @staticmethod
+    def _crisperwhisper_cleanup(model) -> None:
+        """Free GPU memory after CrisperWhisper transcription."""
+        del model
+        import gc
+
+        gc.collect()
+        try:
+            import torch
+
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+        except Exception:
+            pass
 
     @staticmethod
     def download_from_url(url: str, output_dir: str) -> str:

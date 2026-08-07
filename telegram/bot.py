@@ -24,6 +24,7 @@ import shutil
 import tempfile
 import subprocess
 import json
+import hashlib
 from pathlib import Path
 from datetime import datetime
 
@@ -42,6 +43,25 @@ from telegram.ext import (
     filters,
 )
 
+
+def _load_cleaner():
+    """Load app/transcribe_cleaner by file path to avoid app/__init__.py
+    (Flask/db) side effects when running from this standalone script."""
+    import importlib.util
+
+    path = Path(__file__).resolve().parent.parent / "app" / "transcribe_cleaner.py"
+    spec = importlib.util.spec_from_file_location("transcribe_cleaner", path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"Could not load transcript cleaner at {path}")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+_cleaner = _load_cleaner()
+_TRANSCRIBE_CLEAN = _cleaner.clean_transcript
+
+
 # ── Load .env ──────────────────────────────────────────────────────────────
 
 env_path = Path(__file__).parent / ".env"
@@ -58,6 +78,11 @@ if env_path.exists():
 
 TELEGRAM_BOT_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
 ADMIN_USER_ID = int(os.environ.get("ALLOWED_USER_ID", "390016459"))
+
+# Local Telegram Bot API server (for 2GB file limit)
+TELEGRAM_API_BASE_URL = os.environ.get(
+    "TELEGRAM_API_BASE_URL", "http://192.168.88.30:8081"
+)
 
 PARAKEET_REMOTE_BASE_URL = os.environ.get(
     "PARAKEET_REMOTE_BASE_URL", "http://192.168.88.30:5092"
@@ -106,10 +131,60 @@ def save_allowed_users(users: set):
 ALLOWED_USERS = load_allowed_users()
 
 
-# ── Admin notification helper ──────────────────────────────────────────────
+# ── Safe messaging helpers ─────────────────────────────────────────────────
+
+TG_MSG_LIMIT = 4000  # Telegram hard limit is 4096; stay under it
+
+WEB_SERVER_IP = os.environ.get("WEB_SERVER_IP", "192.168.88.29")
+WEB_SERVER_PORT = os.environ.get("WEB_SERVER_PORT", "5003")
+
+
+async def safe_reply_text(message, text: str):
+    """Send a text reply, truncating if needed so we never crash on 'too long'."""
+    if len(text) > TG_MSG_LIMIT:
+        text = text[:TG_MSG_LIMIT - 30] + "\n\n...(обрізано)..."
+    try:
+        await message.reply_text(text)
+    except Exception as e:
+        print(f"safe_reply_text failed: {e}")
+        # Last resort: send a tiny message
+        try:
+            await message.reply_text("❌ Помилка (подробиці в логах)")
+        except Exception:
+            pass
+
+
+async def safe_send_document(message, file_path: str, caption: str = "", filename: str = ""):
+    """
+    Send a document. If it fails (too large, etc.), fall back to a link
+    so the pipeline never silently dies.
+    """
+    try:
+        with open(file_path, "rb") as f:
+            await message.reply_document(
+                document=f,
+                caption=caption,
+                filename=filename or os.path.basename(file_path),
+            )
+        return True
+    except Exception as e:
+        print(f"safe_send_document failed: {e}")
+        # Fallback: send a link to the file on the web server
+        basename = os.path.basename(file_path)
+        link = f"http://{WEB_SERVER_IP}:{WEB_SERVER_PORT}/uploads/{basename}"
+        fallback = (
+            f"⚠️ Файл занадто великий для Telegram — завантажте за посиланням:\n\n"
+            f"{link}\n\n"
+            f"📝 {caption}"
+        )
+        await safe_reply_text(message, fallback)
+        return False
+
 
 async def notify_admin(bot, message: str):
     """Send a message to the admin."""
+    if len(message) > TG_MSG_LIMIT:
+        message = message[:TG_MSG_LIMIT - 30] + "\n\n...(обрізано)..."
     try:
         await bot.send_message(chat_id=ADMIN_USER_ID, text=message)
     except Exception as e:
@@ -269,6 +344,107 @@ def record_to_mysql(
         print(f"Failed to record to MySQL: {e}")
 
 
+# ── Local file cache ───────────────────────────────────────────────────────
+
+CACHE_DIR = Path(__file__).parent / "cache"
+CACHE_TRANSCRIPTS_DIR = CACHE_DIR / "transcripts"
+CACHE_FORMATTED_DIR = CACHE_DIR / "formatted"
+CACHE_DIR.mkdir(parents=True, exist_ok=True)
+CACHE_TRANSCRIPTS_DIR.mkdir(parents=True, exist_ok=True)
+CACHE_FORMATTED_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def _cache_key(source_url: str) -> str:
+    """Generate a deterministic filename-safe cache key from source_url."""
+    h = hashlib.sha256(source_url.encode("utf-8")).hexdigest()[:16]
+    return h
+
+
+def _save_to_local_cache(source_url: str, raw_text: str, formatted_text: str):
+    """Save raw transcription and formatted text to local cache files."""
+    key = _cache_key(source_url)
+    (CACHE_TRANSCRIPTS_DIR / f"{key}.txt").write_text(raw_text, encoding="utf-8")
+    (CACHE_FORMATTED_DIR / f"{key}.txt").write_text(formatted_text, encoding="utf-8")
+
+
+def _load_from_local_cache(source_url: str) -> tuple | None:
+    """
+    Try to load cached transcription and formatted text.
+    Returns (raw_text, formatted_text) or None if not found.
+    """
+    key = _cache_key(source_url)
+    transcript_path = CACHE_TRANSCRIPTS_DIR / f"{key}.txt"
+    formatted_path = CACHE_FORMATTED_DIR / f"{key}.txt"
+    if transcript_path.exists() and formatted_path.exists():
+        raw = transcript_path.read_text(encoding="utf-8")
+        fmt = formatted_path.read_text(encoding="utf-8")
+        if raw and fmt:
+            return raw, fmt
+    return None
+
+
+def check_cache(source_url: str) -> tuple | None:
+    """
+    Check if the source has already been transcribed and formatted.
+
+    Checks in order:
+      1. Local file cache (fastest)
+      2. MySQL database (uploads.transcribes.contents chain)
+
+    Returns (raw_text, formatted_text) if found, None otherwise.
+    """
+    # 1. Check local file cache first
+    result = _load_from_local_cache(source_url)
+    if result:
+        print(f"Cache hit (local): {source_url}")
+        return result
+
+    # 2. Check MySQL database
+    try:
+        with get_mysql_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT u.id, u.filename FROM uploads u "
+                    "WHERE u.source_url = %s",
+                    (source_url,),
+                )
+                upload = cur.fetchone()
+                if not upload:
+                    return None
+
+                upload_id = upload["id"]
+                cur.execute(
+                    "SELECT t.id, t.text FROM transcribes t "
+                    "WHERE t.upload_id = %s AND t.status = %s",
+                    (upload_id, "completed"),
+                )
+                transcribe = cur.fetchone()
+                if not transcribe or not transcribe.get("text"):
+                    return None
+
+                transcribe_id = transcribe["id"]
+                cur.execute(
+                    "SELECT c.text FROM contents c "
+                    "WHERE c.transcribe_id = %s AND c.status = %s",
+                    (transcribe_id, "completed"),
+                )
+                content = cur.fetchone()
+                if not content or not content.get("text"):
+                    return None
+
+                raw_text = transcribe["text"]
+                formatted_text = content["text"]
+
+                # Populate local cache for next time
+                _save_to_local_cache(source_url, raw_text, formatted_text)
+                print(f"Cache hit (MySQL): {source_url} (upload_id={upload_id})")
+                return raw_text, formatted_text
+
+    except Exception as e:
+        print(f"Cache lookup failed (MySQL): {e}")
+        return None
+
+
 # ── Goswami DB lookup (PostgreSQL) ─────────────────────────────────────────
 
 def get_goswami_connection():
@@ -327,6 +503,30 @@ def restart_parakeet_container():
         print(f"Failed to restart Parakeet container: {e}")
 
 
+def stop_frigate():
+    """Stop Frigate container to free VRAM for Parakeet transcription."""
+    try:
+        subprocess.run(
+            ["ssh", MEDIA_SERVER_SSH, "docker stop frigate"],
+            capture_output=True, timeout=30,
+        )
+        print("Frigate stopped on HA server")
+    except Exception as e:
+        print(f"Failed to stop Frigate: {e}")
+
+
+def start_frigate():
+    """Start Frigate container after Parakeet transcription is done."""
+    try:
+        subprocess.run(
+            ["ssh", MEDIA_SERVER_SSH, "docker start frigate"],
+            capture_output=True, timeout=30,
+        )
+        print("Frigate started on HA server")
+    except Exception as e:
+        print(f"Failed to start Frigate: {e}")
+
+
 def transcribe_with_parakeet(file_path: str) -> str:
     """
     Transcribe audio using Parakeet remote API (OpenAI-compatible).
@@ -355,6 +555,9 @@ def transcribe_with_parakeet(file_path: str) -> str:
         duration = 0
 
     chunk_duration = 90  # seconds per chunk
+
+    # Stop Frigate to free VRAM
+    stop_frigate()
 
     try:
         if duration <= 0 or duration <= chunk_duration:
@@ -409,15 +612,18 @@ def transcribe_with_parakeet(file_path: str) -> str:
 
     except requests.HTTPError as e:
         print(f"Parakeet failed: {e}. Falling back to OpenAI whisper-1 API...")
+        start_frigate()  # Restart Frigate even on failure
         return transcribe_with_openai(file_path)
     finally:
-        # Always restart Parakeet to free VRAM
+        # Always restart Parakeet to free VRAM and start Frigate back
         restart_parakeet_container()
+        start_frigate()
 
 
 def transcribe_with_openai(file_path: str) -> str:
     """
     Fallback: transcribe using OpenAI whisper-1 API.
+    Splits large files into chunks to stay under OpenAI's 25MB limit.
     """
     if not OPENAI_API_KEY:
         raise RuntimeError("Parakeet failed and no OPENAI_API_KEY set in .env")
@@ -425,13 +631,68 @@ def transcribe_with_openai(file_path: str) -> str:
     from openai import OpenAI as OpenAIClient
 
     client = OpenAIClient(api_key=OPENAI_API_KEY)
-    with open(file_path, "rb") as f:
-        response = client.audio.transcriptions.create(
-            model="whisper-1",
-            file=f,
-            response_format="text",
+    
+    file_size = os.path.getsize(file_path)
+    max_size = 25 * 1024 * 1024  # 25 MB limit
+
+    if file_size <= max_size:
+        with open(file_path, "rb") as f:
+            response = client.audio.transcriptions.create(
+                model="whisper-1",
+                file=f,
+                response_format="text",
+            )
+        return response
+
+    # Split into chunks by duration
+    try:
+        result = subprocess.run(
+            [
+                "ffprobe", "-v", "error",
+                "-show_entries", "format=duration",
+                "-of", "default=noprint_wrappers=1:nokey=1",
+                file_path,
+            ],
+            capture_output=True, text=True, timeout=30,
         )
-    return response
+        duration = float(result.stdout.strip())
+    except Exception:
+        duration = 0
+
+    # ~15 min per chunk to stay under 25MB for typical audio
+    chunk_duration = 900
+    num_chunks = int(duration / chunk_duration) + (1 if duration % chunk_duration > 0 else 0)
+    tmpdir = tempfile.mkdtemp(prefix="openai_chunks_")
+    all_text = []
+
+    try:
+        for i in range(num_chunks):
+            start_offset = i * chunk_duration
+            chunk_path = os.path.join(tmpdir, f"chunk_{i:04d}.wav")
+
+            subprocess.run(
+                [
+                    "ffmpeg", "-nostdin", "-y", "-loglevel", "error",
+                    "-ss", str(start_offset), "-t", str(chunk_duration),
+                    "-i", file_path,
+                    "-ac", "1", "-ar", "16000",
+                    "-c:a", "pcm_s16le",
+                    chunk_path,
+                ],
+                capture_output=True, timeout=120,
+            )
+
+            with open(chunk_path, "rb") as f:
+                response = client.audio.transcriptions.create(
+                    model="whisper-1",
+                    file=f,
+                    response_format="text",
+                )
+            all_text.append(response)
+
+        return " ".join(all_text)
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
 
 
 # ── vLLM formatting ────────────────────────────────────────────────────────
@@ -473,8 +734,10 @@ def format_with_vllm(raw_text: str) -> str:
         ),
     )
 
-    cleaned = re.sub(r"\n{3,}", "\n\n", raw_text)
-    cleaned = cleaned.strip()
+    # Clean the raw transcription (collapse repetition loops, noise blocks,
+    # repeated chars) before sending to the LLM — prevents the model from
+    # latching onto stuck "song" repeats like "клуби-веча-клуби-веча-..."
+    cleaned = _TRANSCRIBE_CLEAN(raw_text)
 
     response = client.chat.completions.create(
         model=VLLM_MODEL,
@@ -508,12 +771,19 @@ async def check_authorization(
         "⛔ Доступ заборонено. Цей бот призначений тільки для уповноваженого користувача."
     )
 
+    message_text = update.message.text if update.message else None
+    if message_text is None:
+        message_text = "N/A"
+    # Truncate long messages
+    if len(message_text) > 500:
+        message_text = message_text[:500] + "..."
     details = (
         f"🚨 *Несанкціонований доступ*\n\n"
         f"👤 *Ім'я:* {user.first_name} {user.last_name or ''}\n"
         f"🆔 *User ID:* `{user_id}`\n"
         f"📛 *Username:* @{user.username or 'N/A'}\n"
-        f"🕐 *Час:* {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}"
+        f"🕐 *Час:* {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n\n"
+        f"💬 *Повідомлення:*\n{message_text}"
     )
     await notify_admin(context.bot, details)
 
@@ -664,13 +934,14 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             f"🔗 {clean_url}",
         )
         try:
-            await message.reply_text("📥 Завантажую аудіо з YouTube...")
+            await safe_reply_text(message, "📥 Завантажую аудіо з YouTube...")
             file_path, title = download_youtube(clean_url)
             output_name = make_output_filename(title)
             await process_and_send(message, file_path, output_name, "YouTube", source_url=clean_url)
         except Exception as e:
             import traceback
-            await message.reply_text(f"❌ Помилка завантаження YouTube: {e}\n{traceback.format_exc()}")
+            err_msg = f"❌ Помилка завантаження YouTube: {e}\n{traceback.format_exc()}"
+            await safe_reply_text(message, err_msg)
         return
 
     # ── Case 2: Numeric ID (Goswami DB lookup) ─────────────────────────────
@@ -684,17 +955,19 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             f"🆔 Лекція ID: {media_id}",
         )
         try:
-            await message.reply_text(f"🔍 Шукаю лекцію ID {media_id}...")
+            await safe_reply_text(message, f"🔍 Шукаю лекцію ID {media_id}...")
             record = lookup_media_by_id(media_id)
 
             if not record:
-                await message.reply_text(
+                await safe_reply_text(
+                    message,
                     f"❌ Лекцію з ID {media_id} не знайдено в базі."
                 )
                 return
 
             if not record["file_exists"]:
-                await message.reply_text(
+                await safe_reply_text(
+                    message,
                     f"❌ Файл для лекції ID {media_id} не знайдено на сервері:\n"
                     f"{record['remote_path']}"
                 )
@@ -708,10 +981,11 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 source_url=f"https://goswami.ru/lecture/{media_id}",
             )
         except ConnectionError as e:
-            await message.reply_text(f"❌ Помилка підключення до бази: {e}")
+            await safe_reply_text(message, f"❌ Помилка підключення до бази: {e}")
         except Exception as e:
             import traceback
-            await message.reply_text(f"❌ Помилка пошуку лекції: {e}\n{traceback.format_exc()}")
+            err_msg = f"❌ Помилка пошуку лекції: {e}\n{traceback.format_exc()}"
+            await safe_reply_text(message, err_msg)
         return
 
     # ── Case 3: Audio/video file ───────────────────────────────────────────
@@ -735,6 +1009,21 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     if media_file:
         original_name = media_file.file_name or "unnamed"
+        file_size = media_file.file_size or 0
+        max_size = 20 * 1024 * 1024  # Telegram Bot API limit: 20MB
+
+        if file_size > max_size:
+            await safe_reply_text(
+                message,
+                f"❌ Файл занадто великий ({file_size / 1024 / 1024:.1f} MB).\n\n"
+                f"Telegram Bot API має ліміт 20 MB.\n\n"
+                f"Варіанти:\n"
+                f"  1. Завантажте файл на сервер і надішліть ID лекції\n"
+                f"  2. Надішліть посилання на YouTube\n"
+                f"  3. Розділіть файл на частини < 20 MB"
+            )
+            return
+
         # Notify admin
         await notify_admin(
             context.bot,
@@ -746,7 +1035,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             name_without_ext = os.path.splitext(original_name)[0]
             output_name = make_output_filename(name_without_ext)
 
-            await message.reply_text("📥 Завантажую файл...")
+            await safe_reply_text(message, "📥 Завантажую файл...")
 
             tg_file = await media_file.get_file()
             tmp_path = os.path.join(UPLOAD_DIR, f"tg_{original_name}")
@@ -756,11 +1045,13 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
                                    source_url=f"tg:{message.from_user.id}")
         except Exception as e:
             import traceback
-            await message.reply_text(f"❌ Помилка обробки файлу: {e}\n{traceback.format_exc()}")
+            err_msg = f"❌ Помилка обробки файлу: {e}\n{traceback.format_exc()}"
+            await safe_reply_text(message, err_msg)
         return
 
     # ── Case 4: Unknown text ───────────────────────────────────────────────
-    await message.reply_text(
+    await safe_reply_text(
+        message,
         "Не зрозумів. Надішліть:\n"
         "• Аудіо або відео файл\n"
         "• Посилання на YouTube\n"
@@ -774,27 +1065,66 @@ async def process_and_send(
     is_remote: bool = False, source_url: str = "",
 ):
     """
-    Core pipeline: transcribe -> format -> send .txt file -> record in MySQL.
+    Core pipeline: check cache -> transcribe -> format -> send .txt file -> record in MySQL.
     If is_remote, fetch via scp first.
+    If source_url is already cached (MySQL or local), skips transcription and formatting.
+    Uses safe messaging helpers so the pipeline never silently dies.
     """
     try:
+        # ── Check cache first ──────────────────────────────────────────────
+        if source_url:
+            cached = check_cache(source_url)
+            if cached:
+                raw_text, formatted = cached
+                await safe_reply_text(
+                    message,
+                    f"⚡ Кеш! Цей файл уже транскрибовано та відформатовано.\n"
+                    f"📝 {len(formatted)} символів"
+                )
+                # Write output file from cache
+                output_path = os.path.join(UPLOAD_DIR, output_name)
+                with open(output_path, "w", encoding="utf-8") as f:
+                    f.write(formatted)
+                # Send as document (with fallback to link)
+                await safe_send_document(
+                    message, output_path,
+                    caption=f"✅ {source_name} (з кешу)\n\n📝 {len(formatted)} символів",
+                    filename=output_name,
+                )
+                return
+
         # Fetch from server if remote
         if is_remote:
-            await message.reply_text("📥 Завантажую файл з сервера...")
+            await safe_reply_text(message, "📥 Завантажую файл з сервера...")
             local_path = os.path.join(UPLOAD_DIR, "remote_" + os.path.basename(file_path))
             fetch_file_from_server(file_path, local_path)
             file_path = local_path
 
         # Step 1: Transcribe
-        await message.reply_text("🎙️ Транскрибую через Parakeet...")
+        await safe_reply_text(message, "🎙️ Транскрибую через Parakeet...")
         raw_text = transcribe_with_parakeet(file_path)
 
         if not raw_text or len(raw_text.strip()) < 10:
-            await message.reply_text("❌ Транскрипція пуста або занадто коротка.")
+            await safe_reply_text(message, "❌ Транскрипція пуста або занадто коротка.")
             return
 
+        # Step 1.5: Send raw transcript immediately (non-blocking — continue even if it fails)
+        raw_name = make_output_filename(os.path.splitext(output_name)[0] + "_raw")
+        raw_path = os.path.join(UPLOAD_DIR, raw_name)
+        with open(raw_path, "w", encoding="utf-8") as f:
+            f.write(raw_text)
+        try:
+            await safe_send_document(
+                message, raw_path,
+                caption=f"📝 Сирій транскрайб ({len(raw_text)} символів)\n\n✍️ Тепер форматування...",
+                filename=raw_name,
+            )
+        except Exception as send_err:
+            print(f"Failed to send raw transcript: {send_err}")
+            await safe_reply_text(message, f"📝 Сирій транскрайб записано ({len(raw_text)} символів).")
+
         # Step 2: Format
-        await message.reply_text(f"✍️ Форматую через vLLM ({VLLM_MODEL})...")
+        await safe_reply_text(message, f"✍️ Форматую через vLLM ({VLLM_MODEL})...")
         formatted = format_with_vllm(raw_text)
 
         # Step 3: Write output file
@@ -802,7 +1132,11 @@ async def process_and_send(
         with open(output_path, "w", encoding="utf-8") as f:
             f.write(formatted)
 
-        # Step 4: Record in MySQL (web interface)
+        # Step 4: Save to local cache
+        if source_url:
+            _save_to_local_cache(source_url, raw_text, formatted)
+
+        # Step 5: Record in MySQL (web interface)
         title = os.path.splitext(output_name)[0]
         record_to_mysql(
             title=title,
@@ -814,17 +1148,17 @@ async def process_and_send(
             tg_user_name=message.from_user.first_name,
         )
 
-        # Step 5: Send as document
-        with open(output_path, "rb") as f:
-            await message.reply_document(
-                document=f,
-                caption=f"✅ {source_name}\n\n📝 {len(formatted)} символів",
-                filename=output_name,
-            )
+        # Step 6: Send as document (with fallback to link)
+        await safe_send_document(
+            message, output_path,
+            caption=f"✅ {source_name}\n\n📝 {len(formatted)} символів",
+            filename=output_name,
+        )
 
     except Exception as e:
         import traceback
-        await message.reply_text(f"❌ Помилка в пайплайні:\n{e}\n\n{traceback.format_exc()}")
+        err_msg = f"❌ Помилка в пайплайні:\n{e}\n\n{traceback.format_exc()}"
+        await safe_reply_text(message, err_msg)
 
 
 # ── Main ───────────────────────────────────────────────────────────────────

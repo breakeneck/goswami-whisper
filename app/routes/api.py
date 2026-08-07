@@ -16,6 +16,7 @@ from app.services.embedding_service import EmbeddingService
 from app.services.format_model_service import FormatModelService
 from app.services.format_service import FormatService
 from app.services.goswami_db_service import GoswamiDBService
+from app.services.multimodal_transcribe_service import MultimodalTranscribeService
 from app.services.preferences_service import PreferencesService
 from app.services.transcribe_service import TranscribeService
 from app.transcribe_cleaner import clean_transcript
@@ -715,6 +716,10 @@ def format_with_streaming(content_id):
                                 stream_callback=stream_callback,
                             )
                     except Exception as e:
+                        import traceback
+                        current_app.logger.error(
+                            f"Format error for content {content_id}: {e}\n{traceback.format_exc()}"
+                        )
                         exc[0] = e
 
             worker = threading.Thread(target=_run_format, daemon=True)
@@ -1286,6 +1291,7 @@ batch_format_completed_media_duration = (
     0.0  # Sum of media durations for completed items
 )
 batch_format_completed_elapsed = 0.0  # Sum of wall-clock durations for completed items
+batch_format_stop_after_current = False  # When True, workers stop after finishing the current media
 
 
 @api_bp.route("/batch/media", methods=["GET"])
@@ -1352,7 +1358,17 @@ batch_format_start_time = None
 @api_bp.route("/batch/workers", methods=["GET"])
 def get_batch_workers():
     """Get current worker states and batch progress with speed and ETA."""
+    global batch_format_running, batch_format_stop_after_current
     with batch_format_lock:
+        # If stop-after-current was requested and no worker is actively processing,
+        # consider the batch finished and reset the flag.
+        if (
+            batch_format_stop_after_current
+            and not any(w["status"] == "running" for w in batch_format_workers)
+        ):
+            batch_format_running = False
+            batch_format_stop_after_current = False
+
         avg_speed = None
         eta_seconds = None
         if batch_format_completed_media_duration > 0 and batch_format_start_time:
@@ -1377,6 +1393,7 @@ def get_batch_workers():
                 "avg_speed": round(avg_speed, 1) if avg_speed else None,
                 "eta_seconds": round(eta_seconds, 0) if eta_seconds else None,
                 "total_media_duration": round(batch_format_total_media_duration, 1),
+                "stop_after_current": batch_format_stop_after_current,
                 "completed_media_duration": round(
                     batch_format_completed_media_duration, 1
                 ),
@@ -1401,11 +1418,13 @@ def start_batch_format():
         batch_format_completed_media_duration, \
         batch_format_completed_elapsed, \
         batch_format_start_time, \
-        batch_format_model_config
+        batch_format_model_config, \
+        batch_format_stop_after_current
 
     with batch_format_lock:
         if batch_format_running:
             return jsonify({"error": "Batch formatting already running"}), 400
+        batch_format_stop_after_current = False
 
         # Determine model config: prefer model_id, fall back to legacy vLLM mode
         model_config = None
@@ -1478,6 +1497,7 @@ def start_batch_format():
                 "error": None,
                 "progress": None,
                 "media_duration": None,
+                "stream_text": "",
             }
             for i in range(num_workers)
         ]
@@ -1492,8 +1512,11 @@ def start_batch_format():
     flask_app = current_app._get_current_object()
 
     def worker_func(worker_id):
-        global batch_format_completed, batch_format_running, batch_format_total
+        global batch_format_completed, batch_format_running, batch_format_total, batch_format_stop_after_current
         while True:
+            with batch_format_lock:
+                if batch_format_stop_after_current:
+                    break
             try:
                 item = batch_work_queue.get(timeout=2)
             except Exception:
@@ -1518,6 +1541,7 @@ def start_batch_format():
                         w["error"] = None
                         w["progress"] = 0
                         w["media_duration"] = media_duration
+                        w["stream_text"] = ""
                         break
 
             with flask_app.app_context():
@@ -1548,6 +1572,12 @@ def start_batch_format():
                                 if w["id"] == worker_id:
                                     w["progress"] = round(progress, 1)
                                     break
+                    # Accumulate raw streamed text for the live popup (unthrottled)
+                    with batch_format_lock:
+                        for w in batch_format_workers:
+                            if w["id"] == worker_id:
+                                w["stream_text"] += text_chunk
+                                break
 
                 # Clean the raw transcription before sending to LLM for formatting
                 cleaned_text = clean_transcript(transcribe_txt)
@@ -1652,6 +1682,36 @@ def stop_batch_format():
     return jsonify({"message": "Batch formatting stopped"})
 
 
+@api_bp.route("/batch/stop_after_current", methods=["POST"])
+def stop_batch_after_current():
+    """Stop the batch after the currently-processing media finishes."""
+    global batch_format_stop_after_current
+    with batch_format_lock:
+        if not batch_format_running:
+            return jsonify({"error": "No batch formatting running"}), 400
+        batch_format_stop_after_current = True
+    return jsonify({"message": "Will stop after the current media"})
+
+
+@api_bp.route("/batch/worker/<int:worker_id>/stream", methods=["GET"])
+def get_batch_worker_stream(worker_id):
+    """Get the live streamed formatting text for a batch worker."""
+    with batch_format_lock:
+        if worker_id < 0 or worker_id >= len(batch_format_workers):
+            return jsonify({"error": "Worker not found"}), 404
+        w = batch_format_workers[worker_id]
+        return jsonify(
+            {
+                "worker_id": worker_id,
+                "media_id": w.get("media_id"),
+                "title": w.get("title"),
+                "status": w.get("status"),
+                "text": w.get("stream_text", ""),
+                "running": batch_format_running,
+            }
+        )
+
+
 @api_bp.route("/batch/worker/add", methods=["POST"])
 def add_batch_worker():
     """Add a new worker to the batch formatting pool."""
@@ -1682,6 +1742,7 @@ def add_batch_worker():
                     "error": None,
                     "progress": None,
                     "media_duration": None,
+                    "stream_text": "",
                 }
             )
 
@@ -1689,10 +1750,10 @@ def add_batch_worker():
     flask_app2 = current_app._get_current_object()
 
     def new_worker_func(worker_id):
-        global batch_format_completed, batch_format_running, batch_format_total
+        global batch_format_completed, batch_format_running, batch_format_total, batch_format_stop_after_current
         while True:
             with batch_format_lock:
-                if not batch_format_running:
+                if not batch_format_running or batch_format_stop_after_current:
                     break
 
             with flask_app2.app_context():
@@ -1746,6 +1807,7 @@ def add_batch_worker():
                             w["error"] = None
                             w["progress"] = 0
                             w["media_duration"] = media_duration
+                            w["stream_text"] = ""
                             break
 
                 # Note: claim_media_for_formatting already set transcribe_status to 'started_formatting'
@@ -1770,6 +1832,12 @@ def add_batch_worker():
                                 if w["id"] == worker_id:
                                     w["progress"] = round(progress, 1)
                                     break
+                    # Accumulate raw streamed text for the live popup (unthrottled)
+                    with batch_format_lock:
+                        for w in batch_format_workers:
+                            if w["id"] == worker_id:
+                                w["stream_text"] += text_chunk
+                                break
 
                 # Clean the raw transcription before sending to LLM for formatting
                 cleaned_text = clean_transcript(transcribe_txt)
@@ -1873,3 +1941,188 @@ def get_batch_vllm_models():
     """Get available vLLM models for batch formatting."""
     models = GoswamiDBService.get_vllm_models()
     return jsonify({"models": models})
+
+
+# ============ Multimodal Transcribe+Format Endpoints ============
+
+
+@api_bp.route("/multimodal/status", methods=["GET"])
+def multimodal_status():
+    """Check if the multimodal endpoint is available."""
+    available = MultimodalTranscribeService.is_available()
+    base_url = current_app.config.get("MULTIMODAL_BASE_URL", "")
+    model = current_app.config.get("MULTIMODAL_MODEL", "")
+    return jsonify({
+        "available": available,
+        "base_url": base_url,
+        "model": model,
+    })
+
+
+@api_bp.route("/multimodal/transcribe", methods=["POST"])
+def start_multimodal_transcription():
+    """Start a multimodal transcribe+format for an upload (single prompt)."""
+    data = request.get_json()
+    upload_id = data.get("upload_id")
+    prompt = data.get("prompt")  # Optional custom prompt
+    max_tokens = data.get("max_tokens", 4096)
+
+    upload = Upload.query.get_or_404(upload_id)
+
+    # Create transcribe record
+    transcribe = Transcribe(
+        upload_id=upload_id,
+        provider="multimodal",
+        model=current_app.config.get("MULTIMODAL_MODEL", "gemma-4-12B-it"),
+        status="pending",
+    )
+    db.session.add(transcribe)
+    db.session.commit()
+
+    # Start async processing
+    app = current_app._get_current_object()
+    thread = threading.Thread(
+        target=process_multimodal_transcription_async,
+        args=(app, transcribe.id, upload.file_path, prompt, max_tokens),
+    )
+    thread.daemon = True
+    thread.start()
+
+    return jsonify(transcribe.to_dict()), 201
+
+
+def process_multimodal_transcription_async(app, transcribe_id, file_path, prompt, max_tokens):
+    """Process multimodal transcription in background thread."""
+    with app.app_context():
+        transcribe = Transcribe.query.get(transcribe_id)
+        if not transcribe:
+            return
+
+        try:
+            transcribe.status = "processing"
+            transcribe.progress = 0.0
+            db.session.commit()
+
+            start_time = time.time()
+
+            def progress_callback(progress):
+                from sqlalchemy import text
+                with db.engine.connect() as conn:
+                    conn.execute(
+                        text("UPDATE transcribes SET progress = :progress WHERE id = :id"),
+                        {"progress": progress, "id": transcribe_id},
+                    )
+                    conn.commit()
+
+            text_result = MultimodalTranscribeService.transcribe_and_format(
+                file_path,
+                prompt=prompt,
+                progress_callback=progress_callback,
+                max_tokens=max_tokens,
+            )
+
+            duration = time.time() - start_time
+
+            transcribe.text = text_result
+            transcribe.status = "completed"
+            transcribe.progress = 100.0
+            transcribe.duration_seconds = duration
+            db.session.commit()
+
+        except Exception as e:
+            transcribe.status = "error"
+            transcribe.error_message = str(e)
+            db.session.commit()
+
+
+# ============ Provider Account Endpoints ============
+
+
+@api_bp.route("/provider-accounts", methods=["GET"])
+def list_provider_accounts():
+    """List all provider accounts."""
+    from app.services.provider_account_service import ProviderAccountService
+    accounts = ProviderAccountService.get_all()
+    return jsonify([a.to_dict() for a in accounts])
+
+
+@api_bp.route("/provider-accounts", methods=["POST"])
+def create_provider_account():
+    """Create or update a provider account."""
+    from app.services.provider_account_service import ProviderAccountService
+    data = request.get_json()
+    if not data or not data.get("name") or not data.get("provider") or not data.get("api_key"):
+        return jsonify({"error": "name, provider, and api_key are required"}), 400
+    try:
+        account = ProviderAccountService.create_or_update(data)
+        return jsonify(account.to_dict()), 201
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@api_bp.route("/provider-accounts/<int:account_id>", methods=["GET"])
+def get_provider_account(account_id):
+    """Get a single provider account (with raw API key for authorized use)."""
+    from app.services.provider_account_service import ProviderAccountService
+    account = ProviderAccountService.get_by_id(account_id)
+    if not account:
+        return jsonify({"error": "Account not found"}), 404
+    return jsonify(account.to_dict_raw())
+
+
+@api_bp.route("/provider-accounts/<int:account_id>", methods=["PUT"])
+def update_provider_account(account_id):
+    """Update a provider account."""
+    from app.services.provider_account_service import ProviderAccountService
+    data = request.get_json()
+    if not data:
+        return jsonify({"error": "Request body is required"}), 400
+    try:
+        account = ProviderAccountService.update(account_id, data)
+        if not account:
+            return jsonify({"error": "Account not found"}), 404
+        return jsonify(account.to_dict())
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@api_bp.route("/provider-accounts/<int:account_id>", methods=["DELETE"])
+def delete_provider_account(account_id):
+    """Delete a provider account."""
+    from app.services.provider_account_service import ProviderAccountService
+    try:
+        success = ProviderAccountService.delete(account_id)
+        if not success:
+            return jsonify({"error": "Account not found"}), 404
+        return jsonify({"message": "Account deleted"}), 200
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@api_bp.route("/provider-accounts/<int:account_id>/toggle", methods=["POST"])
+def toggle_provider_account(account_id):
+    """Toggle enabled status of a provider account."""
+    from app.services.provider_account_service import ProviderAccountService
+    try:
+        account = ProviderAccountService.toggle_enabled(account_id)
+        if not account:
+            return jsonify({"error": "Account not found"}), 404
+        return jsonify(account.to_dict())
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@api_bp.route("/provider-accounts/<int:account_id>/reset-cost", methods=["POST"])
+def reset_provider_account_cost(account_id):
+    """Reset cost tracking for a provider account."""
+    from app.services.provider_account_service import ProviderAccountService
+    from datetime import datetime
+    account = ProviderAccountService.get_by_id(account_id)
+    if not account:
+        return jsonify({"error": "Account not found"}), 404
+    account.total_cost = 0.0
+    account.total_input_tokens = 0
+    account.total_output_tokens = 0
+    account.updated_at = datetime.utcnow()
+    db.session.commit()
+    return jsonify(account.to_dict())

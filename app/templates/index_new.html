@@ -210,6 +210,13 @@
                         <i class="bi bi-upload me-1"></i> Upload
                     </button>
                     <button
+                        class="btn btn-warning btn-sm"
+                        onclick="openWizardModal(null)"
+                        title="Quick Process Wizard (Upload + Transcribe + Format)"
+                    >
+                        <i class="bi bi-rocket-takeoff me-1"></i>Wizard
+                    </button>
+                    <button
                         class="btn btn-outline-light btn-sm"
                         id="refreshBtn"
                     >
@@ -409,6 +416,9 @@
                         <option value="parakeet">NVIDIA Parakeet</option>
                         <option value="parakeet-remote">
                             NVIDIA Parakeet (Remote)
+                        </option>
+                        <option value="crisperwhisper">
+                            CrisperWhisper
                         </option>
                     </select>
                 </div>
@@ -645,6 +655,130 @@
     </div>
 </div>
 
+<!-- Multimodal Transcribe+Format Modal -->
+<div class="modal fade" id="multimodalModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title">
+                    <i class="bi bi-stars me-2"></i>Multimodal Transcribe+Format
+                </h5>
+                <button
+                    type="button"
+                    class="btn-close btn-close-white"
+                    data-bs-dismiss="modal"
+                ></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-info small">
+                    <i class="bi bi-info-circle me-1"></i>
+                    This uses the Gemma-4 multimodal model to transcribe AND format audio in a single prompt.
+                    The model processes the audio directly and outputs formatted text.
+                </div>
+                <input type="hidden" id="multimodalUploadId" />
+                
+                <!-- Prompt Selection -->
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Prompt Mode</label>
+                    <select class="form-select" id="multimodalPromptMode">
+                        <option value="default">Transcribe + Format (Default)</option>
+                        <option value="transcribe_only">Transcribe Only (Raw)</option>
+                        <option value="custom">Custom Prompt</option>
+                    </select>
+                </div>
+
+                <!-- Custom Prompt (hidden by default) -->
+                <div class="mb-3" id="multimodalCustomPromptDiv" style="display: none">
+                    <label class="form-label fw-bold">Custom Prompt</label>
+                    <textarea
+                        class="form-control"
+                        id="multimodalCustomPrompt"
+                        rows="5"
+                        placeholder="Enter your custom prompt for the multimodal model..."
+                    ></textarea>
+                    <div class="form-text">
+                        The prompt will be sent along with the audio to the multimodal model.
+                    </div>
+                </div>
+
+                <!-- Max Tokens -->
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Max Output Tokens</label>
+                    <input
+                        type="number"
+                        class="form-control"
+                        id="multimodalMaxTokens"
+                        value="4096"
+                        min="256"
+                        max="8192"
+                    />
+                    <div class="form-text">
+                        Larger values allow longer transcriptions. Default: 4096.
+                    </div>
+                </div>
+
+                <!-- Status Check -->
+                <div class="mb-3">
+                    <button
+                        class="btn btn-sm btn-outline-secondary"
+                        id="multimodalCheckStatusBtn"
+                        onclick="checkMultimodalStatus()"
+                    >
+                        <i class="bi bi-wifi me-1"></i>Check Model Availability
+                    </button>
+                    <span id="multimodalStatusBadge" class="badge bg-secondary ms-2">Unknown</span>
+                </div>
+
+                <!-- Progress area (hidden until running) -->
+                <div id="multimodalProgressArea" style="display: none">
+                    <div class="progress mb-2" style="height: 20px">
+                        <div
+                            class="progress-bar progress-bar-striped progress-bar-animated bg-success"
+                            id="multimodalProgressBar"
+                            style="width: 0%"
+                        ></div>
+                    </div>
+                    <p class="small text-muted" id="multimodalProgressText">
+                        Starting...
+                    </p>
+                </div>
+
+                <!-- Result area (hidden until done) -->
+                <div id="multimodalResultArea" style="display: none">
+                    <div class="alert alert-success py-2 mb-2">
+                        <i class="bi bi-check-circle me-1"></i> Multimodal processing complete!
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button
+                            class="btn btn-sm btn-outline-info"
+                            onclick="multimodalViewResult()"
+                        >
+                            <i class="bi bi-eye me-1"></i>View Result
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button
+                    type="button"
+                    class="btn btn-secondary"
+                    data-bs-dismiss="modal"
+                >
+                    Cancel
+                </button>
+                <button
+                    type="button"
+                    class="btn btn-success"
+                    id="multimodalRunBtn"
+                    onclick="runMultimodal()"
+                >
+                    <i class="bi bi-play-fill me-1"></i>Run Multimodal
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Progress Modal -->
 <div
     class="modal fade"
@@ -867,8 +1001,8 @@
                 <td>${formatDate(upload.created_at)}</td>
                 <td>
                     <div class="btn-group btn-group-sm">
-                        <button class="btn btn-outline-warning action-btn" onclick="openWizardModal(${upload.id})" title="Quick Wizard">
-                            <i class="bi bi-rocket-takeoff"></i>
+                        <button class="btn btn-outline-success action-btn" onclick="openMultimodalModal(${upload.id})" title="Multimodal Transcribe+Format (Gemma-4)">
+                            <i class="bi bi-stars"></i>
                         </button>
                         <button class="btn btn-outline-primary action-btn" onclick="openTranscribeModal(${upload.id})" title="Transcribe">
                             <i class="bi bi-soundwave"></i>
@@ -1238,6 +1372,11 @@
         document
             .getElementById("wizardTranscribeProvider")
             .addEventListener("change", updateWizardTranscribeModels);
+
+        // Multimodal prompt mode change listener
+        document
+            .getElementById("multimodalPromptMode")
+            .addEventListener("change", updateMultimodalPromptUI);
 
         document
             .getElementById("formatSubmitBtn")
@@ -1975,6 +2114,8 @@
                                 }, 1500);
                                 return;
                             } else if (data.error) {
+                                // Save contentId for the error handler to use
+                                window._lastFormatContentId = contentId;
                                 throw new Error(data.error);
                             } else if (data.hallucination !== undefined) {
                                 streamingText.innerHTML +=
@@ -2046,10 +2187,22 @@
             window._progressPollInterval = null;
             document.getElementById("cancelProgressBtn").style.display = "none";
             hideProgress();
-            showProgress("Formatting Error", error.message || "Unknown error");
-            window._progressPollInterval = setTimeout(() => {
-                hideProgress();
-            }, 10000);
+            // Check if there's partial text available to view
+            if (outputChars > 0) {
+                showProgress(
+                    "Formatting Error (partial result saved)",
+                    (error.message || "Unknown error") +
+                    '<br><button class="btn btn-sm btn-primary mt-2" onclick="viewTextById(\'content\', ' + contentId + ')">📄 View Partial Result</button>',
+                );
+                window._progressPollInterval = setTimeout(() => {
+                    hideProgress();
+                }, 30000);
+            } else {
+                showProgress("Formatting Error", error.message || "Unknown error");
+                window._progressPollInterval = setTimeout(() => {
+                    hideProgress();
+                }, 10000);
+            }
         }
     }
 
@@ -2308,7 +2461,12 @@
             progressModalInstance = null;
         }
         document.getElementById("progressModalTitle").textContent = title;
-        document.getElementById("progressStatus").textContent = status;
+        // Support both plain text and HTML (for buttons)
+        if (typeof status === 'string' && status.includes('<')) {
+            document.getElementById("progressStatus").innerHTML = status;
+        } else {
+            document.getElementById("progressStatus").textContent = status;
+        }
         document.getElementById("progressContent").style.display = "block";
         document.getElementById("streamingContent").style.display = "none";
         progressModalInstance = new bootstrap.Modal(
@@ -3178,6 +3336,181 @@
                 "</span>";
             document.getElementById("wizardProgressBar").className =
                 "progress-bar bg-danger";
+        }
+    }
+
+    // ==================== MULTIMODAL TRANSCRIBE+FORMAT ====================
+    let multimodalState = { uploadId: null, transcribeId: null };
+
+    function openMultimodalModal(uploadId) {
+        multimodalState = { uploadId: uploadId, transcribeId: null };
+        document.getElementById("multimodalUploadId").value = uploadId || "";
+        document.getElementById("multimodalProgressArea").style.display = "none";
+        document.getElementById("multimodalResultArea").style.display = "none";
+        document.getElementById("multimodalRunBtn").disabled = false;
+        document.getElementById("multimodalRunBtn").innerHTML =
+            '<i class="bi bi-play-fill me-1"></i>Run Multimodal';
+        document.getElementById("multimodalPromptMode").value = "default";
+        document.getElementById("multimodalMaxTokens").value = "4096";
+        updateMultimodalPromptUI();
+        new bootstrap.Modal(document.getElementById("multimodalModal")).show();
+    }
+
+    function updateMultimodalPromptUI() {
+        const mode = document.getElementById("multimodalPromptMode").value;
+        const customDiv = document.getElementById("multimodalCustomPromptDiv");
+        if (mode === "custom") {
+            customDiv.style.display = "block";
+        } else {
+            customDiv.style.display = "none";
+        }
+    }
+
+    async function checkMultimodalStatus() {
+        const badge = document.getElementById("multimodalStatusBadge");
+        const btn = document.getElementById("multimodalCheckStatusBtn");
+        btn.disabled = true;
+        badge.textContent = "Checking...";
+        badge.className = "badge bg-warning ms-2";
+        try {
+            const response = await fetch("/api/multimodal/status");
+            const data = await response.json();
+            if (data.available) {
+                badge.textContent = `Available (${data.model})`;
+                badge.className = "badge bg-success ms-2";
+            } else {
+                badge.textContent = "Unavailable";
+                badge.className = "badge bg-danger ms-2";
+            }
+        } catch (e) {
+            badge.textContent = "Connection Failed";
+            badge.className = "badge bg-danger ms-2";
+        }
+        btn.disabled = false;
+    }
+
+    async function runMultimodal() {
+        const uploadId = document.getElementById("multimodalUploadId").value;
+        if (!uploadId) {
+            alert("No upload selected");
+            return;
+        }
+
+        const btn = document.getElementById("multimodalRunBtn");
+        btn.disabled = true;
+        document.getElementById("multimodalResultArea").style.display = "none";
+        document.getElementById("multimodalProgressArea").style.display = "block";
+        document.getElementById("multimodalProgressText").textContent = "Starting...";
+        document.getElementById("multimodalProgressBar").style.width = "0%";
+        document.getElementById("multimodalProgressBar").className =
+            "progress-bar progress-bar-striped progress-bar-animated bg-success";
+
+        const mode = document.getElementById("multimodalPromptMode").value;
+        const maxTokens = parseInt(document.getElementById("multimodalMaxTokens").value) || 4096;
+
+        let prompt = null;
+        if (mode === "transcribe_only") {
+            prompt = null; // Will use transcribe_only in backend
+        } else if (mode === "custom") {
+            prompt = document.getElementById("multimodalCustomPrompt").value;
+        }
+        // mode === "default" -> prompt stays null, backend uses default
+
+        try {
+            document.getElementById("multimodalProgressText").textContent =
+                "Sending audio to multimodal model...";
+
+            const response = await fetch("/api/multimodal/transcribe", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    upload_id: parseInt(uploadId),
+                    prompt: prompt,
+                    max_tokens: maxTokens,
+                }),
+            });
+
+            if (!response.ok) {
+                let errMsg = "Multimodal request failed";
+                try {
+                    const e = await response.json();
+                    errMsg = e.error || e.detail || errMsg;
+                } catch (ex) {}
+                throw new Error(errMsg);
+            }
+
+            const result = await response.json();
+            multimodalState.transcribeId = result.id;
+
+            // Poll for completion
+            await multimodalPollSimple(
+                `/api/transcribe/${result.id}/status`,
+                "Processing with multimodal model...",
+            );
+
+            document.getElementById("multimodalProgressArea").style.display = "none";
+            document.getElementById("multimodalResultArea").style.display = "block";
+            btn.innerHTML = '<i class="bi bi-check-circle me-1"></i>Done';
+
+            // Refresh uploads table
+            loadUploads();
+        } catch (error) {
+            document.getElementById("multimodalProgressText").innerHTML =
+                '<span class="text-danger"><i class="bi bi-exclamation-triangle me-1"></i>' +
+                (error.message || "Unknown error") +
+                "</span>";
+            document.getElementById("multimodalProgressBar").className =
+                "progress-bar bg-danger";
+            document.getElementById("multimodalProgressBar").style.width = "100%";
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-play-fill me-1"></i>Retry';
+        }
+    }
+
+    async function multimodalPollSimple(url, label) {
+        const timeoutMs = 2 * 60 * 60 * 1000; // 2 hours
+        const start = Date.now();
+        let progressKnown = false;
+
+        while (Date.now() - start < timeoutMs) {
+            try {
+                const response = await fetch(url);
+                const status = await response.json();
+                const pct = status.progress || 0;
+
+                if (pct > 0 && pct < 100) progressKnown = true;
+
+                if (progressKnown) {
+                    document.getElementById("multimodalProgressText").textContent =
+                        label + " " + Math.round(pct) + "%";
+                    document.getElementById("multimodalProgressBar").style.width = Math.round(pct) + "%";
+                } else {
+                    const elapsed = Math.floor((Date.now() - start) / 1000);
+                    const t =
+                        elapsed >= 60
+                            ? Math.floor(elapsed / 60) + "m " + (elapsed % 60) + "s"
+                            : elapsed + "s";
+                    document.getElementById("multimodalProgressText").textContent =
+                        label + " " + t + " elapsed";
+                    document.getElementById("multimodalProgressBar").style.width = "100%";
+                    document.getElementById("multimodalProgressBar").className =
+                        "progress-bar progress-bar-striped progress-bar-animated bg-info";
+                }
+
+                if (status.status === "completed") return;
+                if (status.status === "error")
+                    throw new Error(status.error_message || "Operation failed");
+            } catch (e) {
+                if (e.message) throw e;
+            }
+            await new Promise((r) => setTimeout(r, 2000));
+        }
+        throw new Error("Operation timed out after 2 hours");
+    }
+
+    function multimodalViewResult() {
+        if (multimodalState.transcribeId) {
+            viewTextById("transcribe", multimodalState.transcribeId);
         }
     }
 </script>

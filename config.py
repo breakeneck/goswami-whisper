@@ -74,6 +74,10 @@ class Config:
     VLLM_BASE_URL = os.environ.get("VLLM_BASE_URL", "http://localhost:8000/v1")
     VLLM_TIMEOUT = int(os.environ.get("VLLM_TIMEOUT", "3600"))  # 1 hour default
 
+    # Multimodal (Gemma-4 for transcribe+format in one prompt)
+    MULTIMODAL_BASE_URL = os.environ.get("MULTIMODAL_BASE_URL", "http://192.168.88.29:8000/v1")
+    MULTIMODAL_MODEL = os.environ.get("MULTIMODAL_MODEL", "gemma-4-12B-it")
+
     # Llama.cpp / llama-server (default port 12345)
     LLAMA_BASE_URL = os.environ.get("LLAMA_BASE_URL", "http://localhost:12345/v1")
     LLAMA_TIMEOUT = int(os.environ.get("LLAMA_TIMEOUT", "3600"))  # 1 hour default
@@ -112,6 +116,15 @@ class Config:
                 "grikdotnet/parakeet-tdt-0.6b-fp16",
             ],
         },
+        "crisperwhisper": {
+            "name": "CrisperWhisper",
+            "models": [
+                "nyralabs/CrisperWhisper2.0_large",
+                "nyralabs/CrisperWhisper2.0_turbo",
+                "nyralabs/CrisperWhisper2.0_medium",
+                "nyralabs/CrisperWhisper2.0_small",
+            ],
+        },
     }
 
     # Formatting providers and models
@@ -147,7 +160,12 @@ class Config:
         },
         "gemini": {
             "name": "Google Gemini",
-            "models": ["gemini-2.0-flash", "gemini-1.5-pro", "gemini-1.5-flash"],
+            "models": [
+                "gemini-3.1-flash-lite",
+                "gemini-2.0-flash",
+                "gemini-1.5-pro",
+                "gemini-1.5-flash",
+            ],
         },
         "xai": {
             "name": "xAI (Grok)",
@@ -253,6 +271,30 @@ class Config:
             "name": "Claude Haiku 3",
             "input": 0.25,
             "output": 0.50,
+        },
+    }
+
+    # Gemini models pricing (per 1M tokens)
+    GEMINI_MODELS = {
+        "gemini-3.1-flash-lite": {
+            "name": "Gemini 3.1 Flash Lite",
+            "input": 0.25,    # $0.25 per 1M input tokens
+            "output": 1.50,   # $1.50 per 1M output tokens
+        },
+        "gemini-2.0-flash": {
+            "name": "Gemini 2.0 Flash",
+            "input": 0.10,
+            "output": 0.40,
+        },
+        "gemini-1.5-pro": {
+            "name": "Gemini 1.5 Pro",
+            "input": 3.50,
+            "output": 10.50,
+        },
+        "gemini-1.5-flash": {
+            "name": "Gemini 1.5 Flash",
+            "input": 0.075,
+            "output": 0.30,
         },
     }
 

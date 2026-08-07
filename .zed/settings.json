@@ -1,0 +1,7 @@
+{
+  "agent": {
+    "rules": [
+      "Always respond in Ukrainian language regardless of the user's input language. Code, file paths, and technical identifiers should remain in their original language."
+    ]
+  }
+}

@@ -255,11 +255,23 @@
                                     type="button"
                                     role="tab"
                                 >
-                                    <i class="bi bi-hdd-stack me-1"></i>Format
-                                    Models
-                                </button>
-                            </li>
-                        </ul>
+                                <i class="bi bi-hdd-stack me-1"></i>Format
+                                Models
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button
+                                class="nav-link"
+                                id="providerAccountsTab"
+                                data-bs-toggle="tab"
+                                data-bs-target="#providerAccountsPane"
+                                type="button"
+                                role="tab"
+                            >
+                                <i class="bi bi-key me-1"></i>Provider Accounts
+                            </button>
+                        </li>
+                    </ul>
 
                         <!-- Tab Content -->
                         <div class="tab-content" id="settingsTabContent">
@@ -564,6 +576,101 @@
                                                     Loading...
                                                 </td>
                                             </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <!-- Provider Accounts Tab -->
+                            <div
+                                class="tab-pane fade"
+                                id="providerAccountsPane"
+                                role="tabpanel"
+                            >
+                                <div
+                                    class="d-flex justify-content-between align-items-center mb-3"
+                                >
+                                    <h6 class="mb-0 fw-bold">
+                                        <i class="bi bi-key me-1"></i
+                                        >Provider Accounts
+                                    </h6>
+                                    <button
+                                        type="button"
+                                        class="btn btn-sm btn-primary"
+                                        onclick="showProviderAccountForm()"
+                                    >
+                                        <i class="bi bi-plus-lg me-1"></i>Add Account
+                                    </button>
+                                </div>
+
+                                <!-- Provider Account Form (hidden by default) -->
+                                <div class="card mb-3" id="providerAccountFormCard" style="display:none">
+                                    <div class="card-body">
+                                        <form id="providerAccountForm">
+                                            <input type="hidden" id="paAccountId" />
+                                            <div class="row g-2">
+                                                <div class="col-md-4">
+                                                    <label class="form-label small">Name</label>
+                                                    <input type="text" class="form-control form-control-sm" id="paName" required placeholder="e.g., Gemini Main" />
+                                                </div>
+                                                <div class="col-md-3">
+                                                    <label class="form-label small">Provider</label>
+                                                    <select class="form-select form-select-sm" id="paProvider" required>
+                                                        <option value="">Select...</option>
+                                                        <option value="gemini">Google Gemini</option>
+                                                        <option value="openai">OpenAI</option>
+                                                        <option value="anthropic">Anthropic</option>
+                                                        <option value="xai">xAI (Grok)</option>
+                                                        <option value="zhipu">Zhipu AI</option>
+                                                    </select>
+                                                </div>
+                                                <div class="col-md-5">
+                                                    <label class="form-label small">API Key</label>
+                                                    <input type="password" class="form-control form-control-sm" id="paApiKey" required placeholder="Enter API key" />
+                                                </div>
+                                                <div class="col-md-4">
+                                                    <label class="form-label small">Project ID</label>
+                                                    <input type="text" class="form-control form-control-sm" id="paProjectId" placeholder="e.g., projects/123" />
+                                                </div>
+                                                <div class="col-md-4">
+                                                    <label class="form-label small">Input Price ($/1M)</label>
+                                                    <input type="number" step="0.001" class="form-control form-control-sm" id="paInputPrice" placeholder="0.25" />
+                                                </div>
+                                                <div class="col-md-4">
+                                                    <label class="form-label small">Output Price ($/1M)</label>
+                                                    <input type="number" step="0.001" class="form-control form-control-sm" id="paOutputPrice" placeholder="1.50" />
+                                                </div>
+                                            </div>
+                                            <div class="mt-2 d-flex gap-2">
+                                                <button type="submit" class="btn btn-sm btn-primary">
+                                                    <i class="bi bi-check-lg me-1"></i>Save
+                                                </button>
+                                                <button type="button" class="btn btn-sm btn-secondary" onclick="hideProviderAccountForm()">
+                                                    Cancel
+                                                </button>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
+
+                                <!-- Provider Accounts Table -->
+                                <div class="table-responsive">
+                                    <table class="table table-sm table-hover align-middle" id="providerAccountsTable">
+                                        <thead>
+                                            <tr>
+                                                <th style="width:20%">Name</th>
+                                                <th style="width:12%">Provider</th>
+                                                <th style="width:20%">API Key</th>
+                                                <th style="width:12%">Project ID</th>
+                                                <th style="width:10%">In $/1M</th>
+                                                <th style="width:10%">Out $/1M</th>
+                                                <th style="width:10%">Cost</th>
+                                                <th style="width:10%">Enabled</th>
+                                                <th style="width:10%">Actions</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="providerAccountsBody">
+                                            <tr><td colspan="9" class="text-muted text-center">Loading...</td></tr>
                                         </tbody>
                                     </table>
                                 </div>
@@ -1029,6 +1136,172 @@
                     alert("Failed to delete model: " + err.message);
                 }
             }
+
+            // ============ Provider Accounts Functions ============
+
+            async function loadProviderAccounts() {
+                try {
+                    const response = await fetch("/api/provider-accounts");
+                    const accounts = await response.json();
+                    const body = document.getElementById("providerAccountsBody");
+                    if (!body) return;
+
+                    if (accounts.length === 0) {
+                        body.innerHTML = '<tr><td colspan="9" class="text-muted text-center">No provider accounts yet. Click "Add Account" to create one.</td></tr>';
+                        return;
+                    }
+
+                    body.innerHTML = accounts
+                        .map((a) => {
+                            const enabledBadge = a.enabled
+                                ? '<span class="badge bg-success">On</span>'
+                                : '<span class="badge bg-secondary">Off</span>';
+                            const costStr = a.total_cost
+                                ? "$" + a.total_cost.toFixed(6)
+                                : "$0.00";
+                            return `<tr>
+                                <td class="fw-bold">${a.name}</td>
+                                <td><span class="badge bg-info">${a.provider}</span></td>
+                                <td class="text-muted small font-monospace">${a.api_key || "—"}</td>
+                                <td class="small">${a.project_id || "—"}</td>
+                                <td class="small">${a.input_price_per_1m != null ? "$" + a.input_price_per_1m : "—"}</td>
+                                <td class="small">${a.output_price_per_1m != null ? "$" + a.output_price_per_1m : "—"}</td>
+                                <td class="small fw-bold">${costStr}</td>
+                                <td>${enabledBadge}</td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <button class="btn btn-outline-primary" onclick="editProviderAccount(${a.id})" title="Edit">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                        <button class="btn btn-outline-warning" onclick="toggleProviderAccount(${a.id})" title="Toggle">
+                                            <i class="bi bi-toggle-${a.enabled ? "on" : "off"}"></i>
+                                        </button>
+                                        <button class="btn btn-outline-info" onclick="resetProviderAccountCost(${a.id})" title="Reset Cost">
+                                            <i class="bi bi-arrow-counterclockwise"></i>
+                                        </button>
+                                        <button class="btn btn-outline-danger" onclick="deleteProviderAccount(${a.id})" title="Delete">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>`;
+                        })
+                        .join("");
+                } catch (err) {
+                    console.error("Failed to load provider accounts:", err);
+                }
+            }
+
+            function showProviderAccountForm(account = null) {
+                document.getElementById("providerAccountFormCard").style.display = "block";
+                document.getElementById("paAccountId").value = account ? account.id : "";
+                document.getElementById("paName").value = account ? account.name : "";
+                document.getElementById("paProvider").value = account ? account.provider : "";
+                document.getElementById("paApiKey").value = account ? (account.api_key.startsWith("****") ? "" : account.api_key) : "";
+                document.getElementById("paProjectId").value = account ? (account.project_id || "") : "";
+                document.getElementById("paInputPrice").value = account ? (account.input_price_per_1m || "") : "";
+                document.getElementById("paOutputPrice").value = account ? (account.output_price_per_1m || "") : "";
+            }
+
+            function hideProviderAccountForm() {
+                document.getElementById("providerAccountFormCard").style.display = "none";
+                document.getElementById("providerAccountForm").reset();
+            }
+
+            document.getElementById("providerAccountForm")?.addEventListener("submit", async function (e) {
+                e.preventDefault();
+                const id = document.getElementById("paAccountId").value;
+                const data = {
+                    name: document.getElementById("paName").value,
+                    provider: document.getElementById("paProvider").value,
+                    api_key: document.getElementById("paApiKey").value,
+                    project_id: document.getElementById("paProjectId").value || null,
+                    input_price_per_1m: document.getElementById("paInputPrice").value ? parseFloat(document.getElementById("paInputPrice").value) : null,
+                    output_price_per_1m: document.getElementById("paOutputPrice").value ? parseFloat(document.getElementById("paOutputPrice").value) : null,
+                    enabled: true,
+                };
+
+                try {
+                    let response;
+                    if (id) {
+                        response = await fetch("/api/provider-accounts/" + id, {
+                            method: "PUT",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify(data),
+                        });
+                    } else {
+                        response = await fetch("/api/provider-accounts", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify(data),
+                        });
+                    }
+                    if (response.ok) {
+                        hideProviderAccountForm();
+                        await loadProviderAccounts();
+                    } else {
+                        const err = await response.json();
+                        alert("Error: " + (err.error || "Failed to save account"));
+                    }
+                } catch (err) {
+                    alert("Failed to save account: " + err.message);
+                }
+            });
+
+            async function editProviderAccount(id) {
+                try {
+                    const response = await fetch("/api/provider-accounts/" + id);
+                    const account = await response.json();
+                    showProviderAccountForm(account);
+                } catch (err) {
+                    alert("Failed to load account: " + err.message);
+                }
+            }
+
+            async function toggleProviderAccount(id) {
+                try {
+                    const response = await fetch("/api/provider-accounts/" + id + "/toggle", { method: "POST" });
+                    if (response.ok) {
+                        await loadProviderAccounts();
+                    }
+                } catch (err) {
+                    alert("Failed to toggle: " + err.message);
+                }
+            }
+
+            async function resetProviderAccountCost(id) {
+                if (!confirm("Reset cost tracking for this account?")) return;
+                try {
+                    const response = await fetch("/api/provider-accounts/" + id + "/reset-cost", { method: "POST" });
+                    if (response.ok) {
+                        await loadProviderAccounts();
+                    }
+                } catch (err) {
+                    alert("Failed to reset cost: " + err.message);
+                }
+            }
+
+            async function deleteProviderAccount(id) {
+                if (!confirm("Delete this provider account? This cannot be undone.")) return;
+                try {
+                    const response = await fetch("/api/provider-accounts/" + id, { method: "DELETE" });
+                    if (response.ok) {
+                        await loadProviderAccounts();
+                    } else {
+                        const err = await response.json();
+                        alert("Error: " + (err.error || "Failed to delete"));
+                    }
+                } catch (err) {
+                    alert("Failed to delete: " + err.message);
+                }
+            }
+
+            // Load provider accounts when the tab is shown
+            document
+                .getElementById("providerAccountsTab")
+                ?.addEventListener("shown.bs.tab", async function () {
+                    await loadProviderAccounts();
+                });
         </script>
         {% block extra_js %}{% endblock %}
     </body>

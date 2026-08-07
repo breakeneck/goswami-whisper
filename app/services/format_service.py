@@ -93,6 +93,17 @@ class FormatService:
         return Anthropic(api_key=current_app.config.get("ANTHROPIC_API_KEY"))
 
     @staticmethod
+    def get_gemini_client(api_key: str = None):
+        """Get Google Genai client. Uses provided api_key or falls back to config/env."""
+        from google import genai
+
+        key = api_key or current_app.config.get("GEMINI_API_KEY", "")
+        if key:
+            return genai.Client(api_key=key)
+        # Falls back to auto-detected GEMINI_API_KEY environment variable
+        return genai.Client()
+
+    @staticmethod
     def get_lmstudio_client() -> OpenAI:
         """Get LM Studio client (OpenAI-compatible) with extended timeout.
 
@@ -316,13 +327,21 @@ class FormatService:
     def _get_gemini_known_context(model: str) -> int:
         """Known context lengths for Gemini models."""
         model_lower = model.lower()
+        if "gemini-3.1-flash-lite" in model_lower:
+            return 1048576  # 1M tokens
+        if "gemini-3.1-flash" in model_lower:
+            return 1048576  # 1M tokens
+        if "gemini-2.5-flash" in model_lower:
+            return 1048576  # 1M tokens
+        if "gemini-2.0-flash" in model_lower:
+            return 1048576  # 1M tokens
         if "gemini-1.5-pro" in model_lower:
             return 1000000  # 1M tokens
         if "gemini-1.5-flash" in model_lower:
             return 1000000  # 1M tokens
         if "gemini-pro" in model_lower:
             return 32768
-        return 32768  # Safe default
+        return 1048576  # Safe default for newer Gemini models
 
     @staticmethod
     def _get_xai_context_length(model: str) -> int:
@@ -792,95 +811,96 @@ class FormatService:
             return response.content[0].text
 
     @staticmethod
-    def _format_with_gemini(raw_text: str, model: str, stream_callback=None) -> str:
-        """Format text using Google Gemini."""
-        api_key = current_app.config.get("GEMINI_API_KEY")
-        if not api_key:
+    def _format_with_gemini(raw_text: str, model: str, stream_callback=None, api_key=None, account_id=None) -> str:
+        """Format text using Google Gemini via google-genai SDK."""
+        from google import genai
+        from google.genai import types
+
+        # Determine API key: use provided, or from provider account, or from config
+        key = api_key
+        if not key:
+            if account_id:
+                from app.services.provider_account_service import ProviderAccountService
+                acct = ProviderAccountService.get_by_id(account_id)
+                if acct:
+                    key = acct.api_key
+            if not key:
+                key = current_app.config.get("GEMINI_API_KEY", "")
+        if not key:
             raise ValueError("GEMINI_API_KEY not configured")
 
-        max_tokens = FormatService.get_max_output_tokens("gemini", model)
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        client = genai.Client(api_key=key)
         system_prompt = FormatService.get_system_prompt()
-
-        payload = {
-            "contents": [
-                {
-                    "parts": [
-                        {
-                            "text": system_prompt
-                            + "\n\n"
-                            + FormatService.FORMAT_PROMPT
-                            + raw_text
-                        }
-                    ]
-                }
-            ],
-            "generationConfig": {"temperature": 0.3, "maxOutputTokens": max_tokens},
-        }
+        user_content = system_prompt + "\n\n" + FormatService.FORMAT_PROMPT + raw_text
 
         if stream_callback:
-            # Gemini streaming
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent"
-            response = requests.post(
-                url,
-                headers={"Content-Type": "application/json"},
-                params={"key": api_key, "alt": "sse"},
-                json=payload,
-                stream=True,
-            )
-
-            # Check for rate limiting errors
-            if response.status_code == 429:
-                raise ValueError(
-                    "Google Gemini: Rate limit exceeded (too many requests). Please try again later or use a different provider."
-                )
-            elif response.status_code != 200:
-                try:
-                    error_data = response.json()
-                    error_msg = error_data.get("error", {}).get(
-                        "message", response.text
-                    )
-                except:
-                    error_msg = response.text
-                raise ValueError(f"Google Gemini error: {error_msg}")
-
+            # Streaming mode
             result = ""
-            for line in response.iter_lines():
-                if line:
-                    line_text = line.decode("utf-8")
-                    if line_text.startswith("data: "):
-                        import json
+            try:
+                for chunk in client.models.generate_content_stream(
+                    model=model,
+                    contents=user_content,
+                    config=types.GenerateContentConfig(
+                        temperature=0.3,
+                    ),
+                ):
+                    text = chunk.text if hasattr(chunk, 'text') and chunk.text else ""
+                    if text:
+                        result += text
+                        stream_callback(text)
+            except Exception as e:
+                logger.error(f"Gemini streaming error: {e}", exc_info=True)
+                if "429" in str(e) or "rate" in str(e).lower():
+                    raise ValueError(
+                        "Google Gemini: Rate limit exceeded (too many requests). Please try again later or use a different provider."
+                    )
+                raise ValueError(f"Google Gemini error: {e}")
 
-                        data = json.loads(line_text[6:])
-                        if "candidates" in data:
-                            for candidate in data["candidates"]:
-                                if (
-                                    "content" in candidate
-                                    and "parts" in candidate["content"]
-                                ):
-                                    for part in candidate["content"]["parts"]:
-                                        if "text" in part:
-                                            text = part["text"]
-                                            result += text
-                                            stream_callback(text)
+            # Record usage if account_id provided
+            if account_id and result:
+                FormatService._record_gemini_usage(account_id, client, model, user_content, result)
+
             return result
         else:
-            response = requests.post(
-                url,
-                headers={"Content-Type": "application/json"},
-                params={"key": api_key},
-                json=payload,
-            )
-
-            # Check for rate limiting errors
-            if response.status_code == 429:
-                raise ValueError(
-                    "Google Gemini: Rate limit exceeded (too many requests). Please try again later or use a different provider."
+            # Non-streaming mode
+            try:
+                response = client.models.generate_content(
+                    model=model,
+                    contents=user_content,
+                    config=types.GenerateContentConfig(
+                        temperature=0.3,
+                    ),
                 )
+                text = response.text
+            except Exception as e:
+                if "429" in str(e) or "rate" in str(e).lower():
+                    raise ValueError(
+                        "Google Gemini: Rate limit exceeded (too many requests). Please try again later or use a different provider."
+                    )
+                raise ValueError(f"Google Gemini error: {e}")
 
-            response.raise_for_status()
-            data = response.json()
-            return data["candidates"][0]["content"]["parts"][0]["text"]
+            # Record usage if account_id provided
+            if account_id:
+                FormatService._record_gemini_usage(account_id, client, model, user_content, text)
+
+            return text
+
+    @staticmethod
+    def _record_gemini_usage(account_id, client, model, prompt_text, response_text):
+        """Record token usage for a Gemini provider account."""
+        from app.services.provider_account_service import ProviderAccountService
+        try:
+            # Estimate tokens (rough estimation: ~4 chars per token for English/mixed)
+            input_tokens = len(prompt_text) // 4
+            output_tokens = len(response_text) // 4
+
+            ProviderAccountService.record_usage(account_id, input_tokens, output_tokens)
+            current_app.logger.info(
+                f"Recorded Gemini usage for account {account_id}: "
+                f"input={input_tokens}, output={output_tokens}"
+            )
+        except Exception as e:
+            current_app.logger.warning(f"Failed to record Gemini usage: {e}")
 
     @staticmethod
     def _format_with_xai(raw_text: str, model: str, stream_callback=None) -> str:
@@ -1553,3 +1573,4 @@ class FormatService:
             return []
         except Exception:
             return []
+

@@ -225,6 +225,70 @@
         width: 12px;
         height: 12px;
     }
+
+    /* Clickable streaming title in worker rows */
+    .stream-link {
+        text-decoration: underline;
+        text-underline-offset: 2px;
+        cursor: pointer;
+        color: #0d6efd;
+    }
+    .stream-link:hover {
+        color: #0a58ca;
+    }
+
+    /* Bottom streaming popup */
+    .stream-popup {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 1060;
+        background: #fff;
+        border-top: 2px solid #0d6efd;
+        box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.25);
+        display: flex;
+        flex-direction: column;
+        max-height: 55vh;
+    }
+    .stream-popup-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 6px 10px;
+        background: #f1f3f5;
+        border-bottom: 1px solid #dee2e6;
+        font-size: 0.8rem;
+        font-weight: 600;
+        flex-shrink: 0;
+    }
+    .stream-popup-title {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .stream-popup-close {
+        flex-shrink: 0;
+        border: none;
+        background: transparent;
+        font-size: 1rem;
+        line-height: 1;
+        color: #555;
+        cursor: pointer;
+    }
+    .stream-popup-close:hover {
+        color: #000;
+    }
+    .stream-popup-body {
+        padding: 10px;
+        overflow-y: auto;
+        white-space: pre-wrap;
+        word-break: break-word;
+        font-size: 0.75rem;
+        line-height: 1.45;
+        color: #212529;
+    }
 </style>
 {% endblock %} {% block content %}
 <div class="container-fluid">
@@ -248,6 +312,14 @@
                     style="display: none"
                 >
                     <i class="bi bi-stop-fill me-1"></i>Stop
+                </button>
+                <button
+                    class="btn btn-sm btn-warning"
+                    id="stopAfterCurrentBtn"
+                    onclick="stopAfterCurrent()"
+                    style="display: none"
+                >
+                    <i class="bi bi-dash-circle me-1"></i>Stop after current
                 </button>
                 <button
                     class="btn btn-sm btn-success"
@@ -746,7 +818,7 @@
             return;
         }
         try {
-            const resp = await fetch("/api/media/batch/format", {
+            const resp = await fetch("/api/batch/start", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -761,6 +833,11 @@
             }
             document.getElementById("startBatchBtn").style.display = "none";
             document.getElementById("stopBatchBtn").style.display = "";
+            const stopAfterBtn = document.getElementById("stopAfterCurrentBtn");
+            stopAfterBtn.style.display = "";
+            stopAfterBtn.disabled = false;
+            stopAfterBtn.innerHTML =
+                '<i class="bi bi-dash-circle me-1"></i>Stop after current';
             document.getElementById("addWorkerBtn").style.display = "";
             document.getElementById("batchProgressArea").style.display = "";
             pollWorkers();
@@ -802,6 +879,78 @@
         }
     }
 
+    async function stopAfterCurrent() {
+        try {
+            const resp = await fetch("/api/batch/stop_after_current", {
+                method: "POST",
+            });
+            const data = await resp.json();
+            if (data.error) {
+                alert(data.error);
+                return;
+            }
+            const btn = document.getElementById("stopAfterCurrentBtn");
+            btn.disabled = true;
+            btn.innerHTML =
+                '<i class="bi bi-hourglass-split me-1"></i>Stopping after current…';
+        } catch (e) {
+            alert("Error: " + e.message);
+        }
+    }
+
+    // Live streaming popup for a batch worker
+    let streamPopupWorkerId = null;
+    let streamPopupTimer = null;
+
+    function openStreamPopup(workerId) {
+        streamPopupWorkerId = workerId;
+        document.getElementById("streamPopupTitle").textContent =
+            "Worker " + workerId + " — loading…";
+        document.getElementById("streamPopupBody").textContent = "…";
+        document.getElementById("streamPopup").style.display = "";
+        if (streamPopupTimer) clearInterval(streamPopupTimer);
+        streamPopupTimer = setInterval(pollWorkerStream, 350);
+        pollWorkerStream();
+    }
+
+    function closeStreamPopup() {
+        if (streamPopupTimer) clearInterval(streamPopupTimer);
+        streamPopupTimer = null;
+        streamPopupWorkerId = null;
+        document.getElementById("streamPopup").style.display = "none";
+    }
+
+    async function pollWorkerStream() {
+        if (streamPopupWorkerId === null) return;
+        try {
+            const resp = await fetch(
+                "/api/batch/worker/" + streamPopupWorkerId + "/stream",
+            );
+            const data = await resp.json();
+            if (data.error) {
+                closeStreamPopup();
+                return;
+            }
+            const body = document.getElementById("streamPopupBody");
+            body.textContent = data.text || "";
+            body.scrollTop = body.scrollHeight;
+            document.getElementById("streamPopupTitle").textContent =
+                "Worker " +
+                data.worker_id +
+                " — " +
+                (data.title || "Media " + (data.media_id || "?"));
+            // Stop polling once the worker is idle/done and the batch is no longer running
+            if (!data.running && data.status !== "running") {
+                if (streamPopupTimer) {
+                    clearInterval(streamPopupTimer);
+                    streamPopupTimer = null;
+                }
+            }
+        } catch (e) {
+            // ignore transient poll errors
+        }
+    }
+
     // Poll workers
     function pollWorkers() {
         if (pollingInterval) clearInterval(pollingInterval);
@@ -838,7 +987,8 @@
                     const mediaDur = w.media_duration
                         ? formatDuration(w.media_duration)
                         : "";
-                    taskText = `#${w.media_id} - ${escapeHtml(w.title || "")}${mediaDur ? " [" + mediaDur + "]" : ""}`;
+                    const titleLink = `<a href="#" class="stream-link" onclick="openStreamPopup(${w.id}); return false;">${escapeHtml(w.title || "")}</a>`;
+                    taskText = `#${w.media_id} - ${titleLink}${mediaDur ? " [" + mediaDur + "]" : ""}`;
                     const elapsed = w.start_time
                         ? Date.now() / 1000 - w.start_time
                         : 0;
@@ -915,7 +1065,15 @@
                 // Show/hide controls
                 document.getElementById("startBatchBtn").style.display = "none";
                 document.getElementById("stopBatchBtn").style.display = "";
+                document.getElementById("stopAfterCurrentBtn").style.display = "";
                 document.getElementById("addWorkerBtn").style.display = "";
+                const stopAfterBtn = document.getElementById(
+                    "stopAfterCurrentBtn",
+                );
+                stopAfterBtn.disabled = !!data.stop_after_current;
+                stopAfterBtn.innerHTML = data.stop_after_current
+                    ? '<i class="bi bi-hourglass-split me-1"></i>Stopping after current…'
+                    : '<i class="bi bi-dash-circle me-1"></i>Stop after current';
             } else {
                 // Check if batch completed
                 if (data.completed > 0 && data.total > 0) {
@@ -929,6 +1087,7 @@
                 }
                 document.getElementById("startBatchBtn").style.display = "";
                 document.getElementById("stopBatchBtn").style.display = "none";
+                document.getElementById("stopAfterCurrentBtn").style.display = "none";
                 document.getElementById("addWorkerBtn").style.display = "none";
             }
         } catch (e) {
@@ -997,4 +1156,13 @@
         return "bg-secondary";
     }
 </script>
+
+<!-- Live streaming popup (bottom sheet) -->
+<div class="stream-popup" id="streamPopup" style="display: none">
+    <div class="stream-popup-header">
+        <span class="stream-popup-title" id="streamPopupTitle"></span>
+        <button class="stream-popup-close" onclick="closeStreamPopup()" title="Close">✕</button>
+    </div>
+    <div class="stream-popup-body" id="streamPopupBody"></div>
+</div>
 {% endblock %}
