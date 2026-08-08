@@ -191,6 +191,14 @@
         font-size: 0.7rem;
     }
 
+    /* Prevent button flicker during updates */
+    .batch-actions-card button {
+        transition: none;
+    }
+    .batch-actions-card button:active {
+        transform: none;
+    }
+
     /* Progress bar */
     .batch-progress {
         margin-top: 10px;
@@ -840,7 +848,7 @@
                 '<i class="bi bi-dash-circle me-1"></i>Stop after current';
             document.getElementById("addWorkerBtn").style.display = "";
             document.getElementById("batchProgressArea").style.display = "";
-            pollWorkers();
+            startBatchStatusPolling();
         } catch (e) {
             alert("Error starting batch: " + e.message);
         }
@@ -948,150 +956,6 @@
             }
         } catch (e) {
             // ignore transient poll errors
-        }
-    }
-
-    // Poll workers
-    function pollWorkers() {
-        if (pollingInterval) clearInterval(pollingInterval);
-        pollingInterval = setInterval(updateWorkers, 2000);
-        updateWorkers();
-    }
-
-    async function updateWorkers() {
-        try {
-            const resp = await fetch("/api/batch/workers");
-            const data = await resp.json();
-
-            const list = document.getElementById("workerList");
-            if (!data.workers || data.workers.length === 0) {
-                list.innerHTML = "";
-                return;
-            }
-
-            let html = "";
-            data.workers.forEach((w) => {
-                const statusClass =
-                    w.status === "running"
-                        ? "running"
-                        : w.status === "error"
-                          ? "error"
-                          : w.status === "stopped"
-                            ? "stopped"
-                            : "";
-                let taskText = "Idle";
-                let statsText = "";
-                let progressHtml = "";
-
-                if (w.status === "running" && w.media_id) {
-                    const mediaDur = w.media_duration
-                        ? formatDuration(w.media_duration)
-                        : "";
-                    const titleLink = `<a href="#" class="stream-link" onclick="openStreamPopup(${w.id}); return false;">${escapeHtml(w.title || "")}</a>`;
-                    taskText = `#${w.media_id} - ${titleLink}${mediaDur ? " [" + mediaDur + "]" : ""}`;
-                    const elapsed = w.start_time
-                        ? Date.now() / 1000 - w.start_time
-                        : 0;
-                    statsText = formatDuration(elapsed);
-                    const pctVal = w.progress != null ? w.progress : 0;
-                    const pctRound = Math.round(pctVal);
-                    // Calculate speed multiplier (media_duration / elapsed)
-                    let speedText = "";
-                    if (w.media_duration && elapsed > 2) {
-                        const speedX = (w.media_duration / elapsed).toFixed(0);
-                        speedText = ` / ${speedX}x`;
-                    }
-                    const barLabel = `${pctRound}%${speedText}`;
-                    // Progress bar with text inside
-                    progressHtml = `<div class="worker-progress">
-                    <div class="worker-progress-bar" style="width:${pctVal}%">
-                        ${pctVal > 20 ? `<span class="worker-progress-text">${barLabel}</span>` : ""}
-                    </div>
-                    ${pctVal <= 20 ? `<span class="worker-progress-text outside">${barLabel}</span>` : ""}
-                </div>`;
-                } else if (w.error) {
-                    taskText = `Error: ${escapeHtml(w.error).substring(0, 80)}`;
-                    if (w.media_id)
-                        taskText = `#${w.media_id} - ${escapeHtml(w.title || "")} (Error: ${escapeHtml(w.error).substring(0, 50)})`;
-                    if (w.duration !== null && w.duration !== undefined) {
-                        statsText = `${w.duration}s | ${w.speed || 0} chars/s`;
-                    }
-                } else if (w.duration !== null && w.duration !== undefined) {
-                    taskText = `#${w.media_id || "?"} - ${escapeHtml(w.title || "")}`;
-                    statsText = `${w.duration}s | ${w.speed || 0} chars/s`;
-                    if (w.error) {
-                        taskText += ` (Error: ${escapeHtml(w.error).substring(0, 50)})`;
-                    }
-                }
-
-                html += `
-            <div class="worker-item ${statusClass}">
-                <span class="worker-id">Worker ${w.id}</span>
-                <span class="worker-task">
-                    <div class="worker-task-text">${taskText}</div>
-                    ${progressHtml || ""}
-                </span>
-                <span class="worker-stats">${statsText}</span>
-                ${w.status === "running" ? `<button class="btn btn-outline-danger worker-btn" onclick="stopWorker(${w.id})"><i class="bi bi-stop"></i></button>` : ""}
-            </div>`;
-            });
-            list.innerHTML = html;
-
-            // Update progress
-            const progressArea = document.getElementById("batchProgressArea");
-            if (
-                data.running ||
-                data.workers.some((w) => w.status === "running")
-            ) {
-                progressArea.style.display = "";
-                const pct =
-                    data.total > 0
-                        ? Math.round((data.completed / data.total) * 100)
-                        : 0;
-                document.getElementById("batchProgressBar").style.width =
-                    pct + "%";
-                document.getElementById("batchProgressBar").textContent =
-                    pct + "%";
-                let progressText = `${data.completed} / ${data.total}`;
-                if (data.avg_speed) {
-                    progressText += ` · ${data.avg_speed}x`;
-                }
-                if (data.eta_seconds) {
-                    progressText += ` · ETA: ${formatETA(data.eta_seconds)}`;
-                }
-                document.getElementById("batchProgressText").textContent =
-                    progressText;
-
-                // Show/hide controls
-                document.getElementById("startBatchBtn").style.display = "none";
-                document.getElementById("stopBatchBtn").style.display = "";
-                document.getElementById("stopAfterCurrentBtn").style.display = "";
-                document.getElementById("addWorkerBtn").style.display = "";
-                const stopAfterBtn = document.getElementById(
-                    "stopAfterCurrentBtn",
-                );
-                stopAfterBtn.disabled = !!data.stop_after_current;
-                stopAfterBtn.innerHTML = data.stop_after_current
-                    ? '<i class="bi bi-hourglass-split me-1"></i>Stopping after current…'
-                    : '<i class="bi bi-dash-circle me-1"></i>Stop after current';
-            } else {
-                // Check if batch completed
-                if (data.completed > 0 && data.total > 0) {
-                    progressArea.style.display = "";
-                    document.getElementById("batchProgressBar").style.width =
-                        "100%";
-                    document.getElementById("batchProgressBar").textContent =
-                        "100%";
-                    document.getElementById("batchProgressText").textContent =
-                        `Completed: ${data.completed} / ${data.total}`;
-                }
-                document.getElementById("startBatchBtn").style.display = "";
-                document.getElementById("stopBatchBtn").style.display = "none";
-                document.getElementById("stopAfterCurrentBtn").style.display = "none";
-                document.getElementById("addWorkerBtn").style.display = "none";
-            }
-        } catch (e) {
-            // Silent fail on poll
         }
     }
 
