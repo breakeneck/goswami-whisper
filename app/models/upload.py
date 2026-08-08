@@ -88,12 +88,12 @@ class Content(db.Model):
     text = db.Column(LONGTEXT, nullable=True)
     provider = db.Column(db.String(50), nullable=False)  # openai, anthropic, gemini, lmstudio
     model = db.Column(db.String(100), nullable=False)  # gpt-4o, claude-sonnet-4-20250514, etc.
-    status = db.Column(db.String(50), default='pending')  # pending, processing, completed, error
+    status = db.Column(db.String(50), default='pending')  # pending, processing, completed, error, hallucinated
     progress = db.Column(db.Float, default=0.0)
     error_message = db.Column(db.Text, nullable=True)
     is_indexed = db.Column(db.Boolean, default=False)
     duration_seconds = db.Column(db.Float, nullable=True)
-    format_stats = db.Column(db.JSON, nullable=True)  # {avg_speed: chars/sec, format_time: seconds}
+    format_stats = db.Column(db.JSON, nullable=True)  # {avg_speed, format_time, model, hallucination?}
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     def __repr__(self):

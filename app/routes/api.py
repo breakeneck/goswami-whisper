@@ -16,6 +16,7 @@ from app.services.embedding_service import EmbeddingService
 from app.services.format_model_service import FormatModelService
 from app.services.format_service import FormatService
 from app.services.goswami_db_service import GoswamiDBService
+from app.services.hallucination_detector import HallucinationDetector
 from app.services.multimodal_transcribe_service import MultimodalTranscribeService
 from app.services.preferences_service import PreferencesService
 from app.services.transcribe_service import TranscribeService
@@ -491,15 +492,35 @@ def process_formatting_async(
             )
             duration = time.time() - start_time
 
-            content.text = formatted_text
-            content.status = "completed"
-            content.progress = 100.0
-            content.duration_seconds = duration
-            content.format_stats = {
-                "avg_speed": len(formatted_text) / duration if duration > 0 else 0,
-                "format_time": duration,
-                "model": f"{provider}/{model}",
-            }
+            # Check for hallucination (repetitive patterns)
+            is_halluc, pattern, count = HallucinationDetector.detect_repetition(formatted_text)
+
+            if is_halluc:
+                content.text = formatted_text
+                content.status = "hallucinated"
+                content.progress = 100.0
+                content.duration_seconds = duration
+                content.error_message = f"Repetitive hallucination detected: pattern repeated {count} times"
+                content.format_stats = {
+                    "avg_speed": len(formatted_text) / duration if duration > 0 else 0,
+                    "format_time": duration,
+                    "model": f"{provider}/{model}",
+                    "hallucination": {
+                        "type": "repetition",
+                        "pattern": pattern,
+                        "count": count,
+                    },
+                }
+            else:
+                content.text = formatted_text
+                content.status = "completed"
+                content.progress = 100.0
+                content.duration_seconds = duration
+                content.format_stats = {
+                    "avg_speed": len(formatted_text) / duration if duration > 0 else 0,
+                    "format_time": duration,
+                    "model": f"{provider}/{model}",
+                }
             db.session.commit()
 
         except Exception as e:
@@ -564,15 +585,35 @@ def process_formatting_by_model_config(app, content_id, raw_text, model_config):
             )
             duration = time.time() - start_time
 
-            content.text = formatted_text
-            content.status = "completed"
-            content.progress = 100.0
-            content.duration_seconds = duration
-            content.format_stats = {
-                "avg_speed": len(formatted_text) / duration if duration > 0 else 0,
-                "format_time": duration,
-                "model": f"{model_config.get('provider', '')}/{model_config.get('name', '')}",
-            }
+            # Check for hallucination (repetitive patterns)
+            is_halluc, pattern, count = HallucinationDetector.detect_repetition(formatted_text)
+
+            if is_halluc:
+                content.text = formatted_text
+                content.status = "hallucinated"
+                content.progress = 100.0
+                content.duration_seconds = duration
+                content.error_message = f"Repetitive hallucination detected: pattern repeated {count} times"
+                content.format_stats = {
+                    "avg_speed": len(formatted_text) / duration if duration > 0 else 0,
+                    "format_time": duration,
+                    "model": f"{model_config.get('provider', '')}/{model_config.get('name', '')}",
+                    "hallucination": {
+                        "type": "repetition",
+                        "pattern": pattern,
+                        "count": count,
+                    },
+                }
+            else:
+                content.text = formatted_text
+                content.status = "completed"
+                content.progress = 100.0
+                content.duration_seconds = duration
+                content.format_stats = {
+                    "avg_speed": len(formatted_text) / duration if duration > 0 else 0,
+                    "format_time": duration,
+                    "model": f"{model_config.get('provider', '')}/{model_config.get('name', '')}",
+                }
             db.session.commit()
 
         except Exception as e:
@@ -614,6 +655,7 @@ def format_with_streaming(content_id):
     # Hallucination detection state (initialized in generate() after raw_text is available)
     source_words = set()
     _hall_scores = []
+    hallucination_info = [None]  # type: list  # stores {type, pattern, count} if repetition detected
 
     # Track thinking state for streaming
     in_thinking = [False]
@@ -659,7 +701,7 @@ def format_with_streaming(content_id):
             elif in_thinking[0]:
                 thinking_buffer[0] += seg
             else:
-                # Hallucination check: compare output words against source words
+                # Hallucination check 1: compare output words against source words
                 if not abort_stream[0] and source_words:
                     _words = _re.findall(r'\w+', seg.lower())
                     if len(_words) >= 3:
@@ -671,6 +713,11 @@ def format_with_streaming(content_id):
                         if (len(_hall_scores) >= 5
                                 and all(s < 0.5 for s in _hall_scores[-5:])):
                             abort_stream[0] = True
+                            hallucination_info[0] = {
+                                "type": "divergence",
+                                "pattern": None,
+                                "count": None
+                            }
                             output_buffer.append(
                                 ("data: " + json.dumps({"hallucination":
                                     "Hallucination detected: output diverges from source text"}) + "\n\n").encode()
@@ -680,6 +727,30 @@ def format_with_streaming(content_id):
                                     "Hallucination detected: output diverges from source text"}) + "\n\n").encode()
                             )
                             return
+
+                # Hallucination check 2: detect long repetitive patterns
+                if not abort_stream[0]:
+                    accumulated = "".join(full_text)
+                    is_halluc, pattern, count = HallucinationDetector.check_stream_buffer(accumulated)
+                    if is_halluc:
+                        abort_stream[0] = True
+                        hallucination_info[0] = {
+                            "type": "repetition",
+                            "pattern": pattern,
+                            "count": count
+                        }
+                        output_buffer.append(
+                            ("data: " + json.dumps({
+                                "hallucination": f"Repetitive hallucination detected: pattern '{pattern[:50]}...' repeated {count} times"
+                            }) + "\n\n").encode()
+                        )
+                        output_buffer.append(
+                            ("data: " + json.dumps({
+                                "error": f"Repetitive hallucination detected"
+                            }) + "\n\n").encode()
+                        )
+                        return
+
                 output_buffer.append(
                     ("data: " + json.dumps({"chunk": seg}) + "\n\n").encode()
                 )
@@ -783,10 +854,23 @@ def format_with_streaming(content_id):
                 with flask_app.app_context():
                     content_db = Content.query.get(content_id)
                     if abort_stream[0] and partial_text:
-                        # Save partial progress on cancel/hallucination
-                        content_db.text = partial_text
-                        content_db.status = "error"
-                        content_db.error_message = error_msg[0] + " (partial result saved)"
+                        # Check if this was a hallucination detection
+                        if hallucination_info[0] is not None:
+                            content_db.text = partial_text
+                            content_db.status = "hallucinated"
+                            content_db.error_message = error_msg[0] + " (partial result saved)"
+                            duration = time.time() - start_time[0]
+                            content_db.format_stats = {
+                                "avg_speed": len(partial_text) / duration if duration > 0 else 0,
+                                "format_time": duration,
+                                "model": f"{provider}/{model_name}",
+                                "hallucination": hallucination_info[0],
+                            }
+                        else:
+                            # Regular cancel (user abort, etc.)
+                            content_db.text = partial_text
+                            content_db.status = "error"
+                            content_db.error_message = error_msg[0] + " (partial result saved)"
                     else:
                         content_db.status = "error"
                         content_db.error_message = error_msg[0]
