@@ -157,6 +157,10 @@ def create_upload_by_id():
         if not record:
             return jsonify({"error": f"Media with ID {media_id} not found"}), 404
 
+        # Skip kirtans (category_id = 6) — they are just singing, no formatting needed
+        if record.get("category_id") == 6:
+            return jsonify({"error": f"Media {media_id} is a Kirtan (category 6) — skipped"}), 400
+
         if not record.get("file_url"):
             return jsonify({"error": f"Media {media_id} has no file_url"}), 400
 

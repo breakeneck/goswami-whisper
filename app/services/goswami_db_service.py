@@ -80,7 +80,8 @@ class GoswamiDBService:
                 with conn.cursor(cursor_factory=RealDictCursor) as cur:
                     cur.execute("""
                         SELECT id, title, file_url, occurrence_date, language,
-                               transcribe_status, duration, text, transcribe_txt, draft
+                               transcribe_status, duration, text, transcribe_txt, draft,
+                               category_id
                         FROM media
                         WHERE id = %s
                     """, (media_id,))
@@ -417,6 +418,7 @@ class GoswamiDBService:
                         WHERE transcribe_txt IS NOT NULL AND transcribe_txt != ''
                           AND (draft IS NULL OR draft = '')
                           AND transcribe_status NOT IN ('started_formatting', 'started_transcribe')
+                          AND (category_id IS NULL OR category_id != 6)
                         ORDER BY id ASC
                         LIMIT %s
                     """, (limit,))
