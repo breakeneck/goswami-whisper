@@ -560,8 +560,238 @@
     document.addEventListener("DOMContentLoaded", function () {
         loadBatchFormatModels();
         loadMedia();
-        pollWorkers();
+        checkBatchStatus();
     });
+
+    // Check if batch is already running on server
+    async function checkBatchStatus() {
+        try {
+            const resp = await fetch("/api/batch/workers");
+            const data = await resp.json();
+            console.log("[checkBatchStatus] Server response:", data);
+            
+            // Show controls if batch is running OR has any workers OR has completed tasks
+            const hasAnyWorkers = data.workers && data.workers.length > 0;
+            
+            if (data.running || data.total > 0 || hasAnyWorkers) {
+                console.log("[checkBatchStatus] Batch is active, showing controls");
+                // Batch is running or has completed tasks
+                document.getElementById("startBatchBtn").style.display = "none";
+                document.getElementById("stopBatchBtn").style.display = "";
+                document.getElementById("stopAfterCurrentBtn").style.display = "";
+                document.getElementById("addWorkerBtn").style.display = "";
+                document.getElementById("batchProgressArea").style.display = "";
+                startBatchStatusPolling();
+            } else {
+                console.log("[checkBatchStatus] No batch running");
+            }
+        } catch (e) {
+            console.error("[checkBatchStatus] Error:", e);
+        }
+    }
+
+    // Start polling for batch status
+    let batchStatusTimer = null;
+    function startBatchStatusPolling() {
+        if (batchStatusTimer) return;
+        batchStatusTimer = setInterval(updateBatchStatus, 3000);
+        updateBatchStatus(); // Initial update
+    }
+
+    // Stop polling for batch status
+    function stopBatchStatusPolling() {
+        if (batchStatusTimer) {
+            clearInterval(batchStatusTimer);
+            batchStatusTimer = null;
+        }
+    }
+
+    // Update batch status from server
+    async function updateBatchStatus() {
+        try {
+            const resp = await fetch("/api/batch/workers");
+            const data = await resp.json();
+            console.log("[updateBatchStatus] Data:", data);
+
+            // Update progress bar
+            if (data.total > 0) {
+                const progressArea = document.getElementById("batchProgressArea");
+                progressArea.style.display = "";
+                
+                const pct = Math.round((data.completed / data.total) * 100);
+                const progressBar = document.getElementById("batchProgressBar");
+                progressBar.style.width = pct + "%";
+                progressBar.textContent = pct + "%";
+                
+                let progressText = `${data.completed} / ${data.total}`;
+                if (data.avg_speed) {
+                    progressText += ` · ${data.avg_speed}x`;
+                }
+                if (data.eta_seconds) {
+                    progressText += ` · ETA: ${formatETA(data.eta_seconds)}`;
+                }
+                document.getElementById("batchProgressText").textContent = progressText;
+            }
+
+            // Update workers list
+            const workerList = document.getElementById("workerList");
+            const workers = data.workers || [];
+
+            // Get existing worker elements
+            const existingWorkers = workerList.querySelectorAll('.worker-item');
+            const existingMap = {};
+            existingWorkers.forEach(el => {
+                const wid = el.getAttribute('data-worker-id');
+                if (wid) existingMap[wid] = el;
+            });
+
+            // Track which workers we've seen
+            const seenWorkers = new Set();
+
+            workers.forEach((w) => {
+                seenWorkers.add(String(w.id));
+                const statusClass =
+                    w.status === "running"
+                        ? "running"
+                        : w.status === "error"
+                          ? "error"
+                          : w.status === "stopped"
+                            ? "stopped"
+                            : "";
+                const statusIcon =
+                    w.status === "running"
+                        ? '<i class="bi bi-play-circle text-primary"></i>'
+                        : w.status === "error"
+                          ? '<i class="bi bi-x-circle text-danger"></i>'
+                          : w.status === "stopped"
+                            ? '<i class="bi bi-stop-circle text-secondary"></i>'
+                            : '<i class="bi bi-circle text-muted"></i>';
+
+                const taskText = w.title
+                    ? w.title
+                    : w.media_id
+                      ? "Media " + w.media_id
+                      : "Idle";
+
+                const progressPercent = w.progress || 0;
+                const progressWidth = Math.min(progressPercent, 100);
+                const progressText =
+                    w.status === "running"
+                        ? progressPercent.toFixed(1) + "%"
+                        : w.status === "error"
+                          ? "Error"
+                          : w.status === "stopped"
+                            ? "Stopped"
+                            : "";
+
+                // Determine if progress text should be inside or outside the bar
+                const textInside = progressWidth > 15;
+                const progressTextHtml = textInside
+                    ? `<div class="worker-progress-text">${progressText}</div>`
+                    : `<div class="worker-progress-text outside">${progressText}</div>`;
+
+                const speedText =
+                    w.speed && w.status === "running"
+                        ? w.speed.toFixed(1) + "x"
+                        : "";
+
+                const elapsed = w.elapsed
+                    ? Math.round(w.elapsed)
+                    : 0;
+                const elapsedText = elapsed > 0 ? elapsed + "s" : "";
+
+                // Build action buttons based on status
+                let actionBtns = "";
+                if (w.status === "running") {
+                    actionBtns = `
+                        <button class="btn btn-sm btn-outline-primary worker-btn"
+                                onclick="openStreamPopup(${w.id})"
+                                title="View streaming output">
+                            <i class="bi bi-eye"></i>
+                        </button>
+                    `;
+                } else if (w.status === "error") {
+                    actionBtns = `
+                        <button class="btn btn-sm btn-outline-danger worker-btn"
+                                onclick="viewWorkerError(${w.id})"
+                                title="View error details">
+                            <i class="bi bi-exclamation-triangle"></i>
+                        </button>
+                    `;
+                }
+
+                const workerHtml = `
+                    <div class="worker-id">
+                        ${statusIcon} W${w.id}
+                    </div>
+                    <div class="worker-task">
+                        <div class="worker-task-text">${taskText}</div>
+                        <div class="worker-progress">
+                            <div class="worker-progress-bar" style="width: ${progressWidth}%">
+                                ${progressTextHtml}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="worker-stats">
+                        ${speedText}
+                        ${elapsedText}
+                    </div>
+                    ${actionBtns}
+                `;
+
+                // Check if worker element already exists
+                if (existingMap[w.id]) {
+                    // Update existing element
+                    const el = existingMap[w.id];
+                    el.className = 'worker-item ' + statusClass;
+                    el.innerHTML = workerHtml;
+                } else {
+                    // Create new element
+                    const newEl = document.createElement('div');
+                    newEl.className = 'worker-item ' + statusClass;
+                    newEl.setAttribute('data-worker-id', w.id);
+                    newEl.innerHTML = workerHtml;
+                    workerList.appendChild(newEl);
+                }
+            });
+
+            // Remove workers that no longer exist
+            existingWorkers.forEach(el => {
+                const wid = el.getAttribute('data-worker-id');
+                if (!seenWorkers.has(wid)) {
+                    el.remove();
+                }
+            });
+
+            // If batch is no longer running and no workers, stop polling
+            if (!data.running && workers.length === 0 && data.completed > 0) {
+                stopBatchStatusPolling();
+                document.getElementById("startBatchBtn").style.display = "";
+                document.getElementById("stopBatchBtn").style.display = "none";
+                document.getElementById("stopAfterCurrentBtn").style.display = "none";
+                document.getElementById("addWorkerBtn").style.display = "none";
+            } else if (data.running || data.total > 0 || workers.length > 0) {
+                // Batch is running, has completed tasks, or has any workers - show controls
+                document.getElementById("startBatchBtn").style.display = "none";
+                document.getElementById("stopBatchBtn").style.display = "";
+                document.getElementById("stopAfterCurrentBtn").style.display = "";
+                document.getElementById("addWorkerBtn").style.display = "";
+                document.getElementById("batchProgressArea").style.display = "";
+                
+                // Update stop_after_current button state
+                const stopAfterBtn = document.getElementById("stopAfterCurrentBtn");
+                if (data.stop_after_current) {
+                    stopAfterBtn.disabled = true;
+                    stopAfterBtn.innerHTML = '<i class="bi bi-hourglass-split me-1"></i>Stopping after current…';
+                } else {
+                    stopAfterBtn.disabled = false;
+                    stopAfterBtn.innerHTML = '<i class="bi bi-dash-circle me-1"></i>Stop after current';
+                }
+            }
+        } catch (e) {
+            console.error("[updateBatchStatus] Error:", e);
+        }
+    }
 
     // Toggle sort order when column header is clicked
     function toggleSort(col) {
@@ -956,6 +1186,26 @@
             }
         } catch (e) {
             // ignore transient poll errors
+        }
+    }
+
+    // View worker error details
+    async function viewWorkerError(workerId) {
+        try {
+            const resp = await fetch("/api/batch/worker/" + workerId + "/stream");
+            const data = await resp.json();
+            if (data.error) {
+                alert("Error details: " + data.error);
+            } else if (data.text) {
+                // Show last part of output which likely contains the error
+                const lines = data.text.split("\n");
+                const errorLines = lines.slice(-20).join("\n");
+                alert("Worker " + workerId + " error:\n\n" + errorLines);
+            } else {
+                alert("No error details available for worker " + workerId);
+            }
+        } catch (e) {
+            alert("Error loading worker details: " + e.message);
         }
     }
 

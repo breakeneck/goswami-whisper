@@ -1487,21 +1487,28 @@ def get_batch_workers():
                 if avg_speed > 0 and remaining_media_duration > 0:
                     eta_seconds = remaining_media_duration / avg_speed
 
-        return jsonify(
-            {
-                "running": batch_format_running,
-                "workers": batch_format_workers[:],
-                "total": batch_format_total,
-                "completed": batch_format_completed,
-                "avg_speed": round(avg_speed, 1) if avg_speed else None,
-                "eta_seconds": round(eta_seconds, 0) if eta_seconds else None,
-                "total_media_duration": round(batch_format_total_media_duration, 1),
-                "stop_after_current": batch_format_stop_after_current,
-                "completed_media_duration": round(
-                    batch_format_completed_media_duration, 1
-                ),
-            }
+        response_data = {
+            "running": batch_format_running,
+            "workers": batch_format_workers[:],
+            "total": batch_format_total,
+            "completed": batch_format_completed,
+            "avg_speed": round(avg_speed, 1) if avg_speed else None,
+            "eta_seconds": round(eta_seconds, 0) if eta_seconds else None,
+            "total_media_duration": round(batch_format_total_media_duration, 1),
+            "stop_after_current": batch_format_stop_after_current,
+            "completed_media_duration": round(
+                batch_format_completed_media_duration, 1
+            ),
+        }
+        
+        # Log for debugging
+        current_app.logger.info(
+            f"[batch/workers] running={batch_format_running}, "
+            f"total={batch_format_total}, completed={batch_format_completed}, "
+            f"workers_count={len(batch_format_workers)}"
         )
+        
+        return jsonify(response_data)
 
 
 @api_bp.route("/batch/start", methods=["POST"])
