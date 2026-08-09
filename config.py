@@ -56,6 +56,9 @@ class Config:
     # Zhipu AI (智谱AI/BigModel)
     ZHIPU_API_KEY = os.environ.get("ZHIPU_API_KEY", "")
 
+    # OpenRouter
+    OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "")
+
     # Hugging Face
     HF_TOKEN = os.environ.get("HF_TOKEN", os.environ.get("HUGGINGFACE_HUB_TOKEN", ""))
     QWEN3_ASR_MODEL = os.environ.get("QWEN3_ASR_MODEL", "Qwen/Qwen3-ASR-1.7B")
@@ -199,6 +202,10 @@ class Config:
                 "glm-z1-airx",
                 "glm-z1-flash",
             ],
+        },
+        "openrouter": {
+            "name": "OpenRouter",
+            "models": [],  # Retrieved dynamically from /api/config/openrouter/models
         },
         "lmstudio": {
             "name": "LM Studio (Local)",

@@ -10,6 +10,7 @@ from flask import Blueprint, Response, current_app, jsonify, request
 from werkzeug.utils import secure_filename
 
 from app import db
+from app.download_filename import buildDownloadFilename
 from app.models.format_model import FormatModel
 from app.models.upload import Content, Transcribe, Upload
 from app.services.embedding_service import EmbeddingService
@@ -136,6 +137,35 @@ def delete_upload(upload_id):
     return jsonify({"message": "Upload deleted"}), 200
 
 
+@api_bp.route("/uploads/<int:upload_id>/download", methods=["GET"])
+def download_upload(upload_id):
+    """Stream the original uploaded file with a sanitized filename.
+
+    Filename convention (matches the client-side buildDownloadFilename()):
+      <original_title>_<created_at YYYY-MM-DD>-original.<ext>
+    The browser sets its own filename from the Content-Disposition header.
+    """
+    from flask import send_file
+
+    upload = Upload.query.get_or_404(upload_id)
+
+    if not upload.file_path or not os.path.exists(upload.file_path):
+        return jsonify({"error": "Original file not available on disk"}), 404
+
+    download_name = buildDownloadFilename(
+        title=upload.original_filename or upload.filename or "untitled",
+        date=upload.created_at,
+        kind="original",
+        ext=os.path.splitext(upload.filename or "")[1].lstrip(".") or "bin",
+    )
+    return send_file(
+        upload.file_path,
+        as_attachment=True,
+        download_name=download_name,
+        mimetype="application/octet-stream",
+    )
+
+
 @api_bp.route("/uploads/by-id", methods=["POST"])
 def create_upload_by_id():
     """Create a new upload from a media ID in the Goswami database.
@@ -233,6 +263,42 @@ def get_goswami_media(media_id):
         return jsonify({"error": str(e)}), 500
 
 
+@api_bp.route("/goswami/media/<int:media_id>/download", methods=["GET"])
+def download_goswami_media(media_id):
+    """Stream the original audio file for a Goswami media record.
+
+    Filename convention (matches the client-side buildDownloadFilename()):
+      <media.title>_<occurrence_date YYYY-MM-DD>-original.<ext>
+    The browser sets its own filename from the Content-Disposition header.
+    """
+    from flask import send_file
+
+    record = GoswamiDBService.get_media_by_id(media_id)
+    if not record:
+        return jsonify({"error": f"Media with ID {media_id} not found"}), 404
+
+    if not record.get("file_url"):
+        return jsonify({"error": "Media has no file_url"}), 400
+
+    file_path = GoswamiDBService.build_file_path(record)
+    if not os.path.exists(file_path):
+        return jsonify({"error": "Audio file not found on disk"}), 404
+
+    ext = os.path.splitext(record["file_url"])[1].lstrip(".") or "bin"
+    download_name = buildDownloadFilename(
+        title=record.get("title") or f"media_{media_id}",
+        date=record.get("occurrence_date"),
+        kind="original",
+        ext=ext,
+    )
+    return send_file(
+        file_path,
+        as_attachment=True,
+        download_name=download_name,
+        mimetype="application/octet-stream",
+    )
+
+
 @api_bp.route("/goswami/search", methods=["GET"])
 def search_goswami_media():
     """Search media records in the Goswami database by title or ID."""
@@ -268,6 +334,13 @@ def start_transcription():
     upload_id = data.get("upload_id")
     provider = data.get("provider", "whisper")
     model = data.get("model", "base")
+
+    allowed_providers = current_app.config.get("TRANSCRIBE_PROVIDERS", {})
+    if provider not in allowed_providers:
+        return jsonify({"error": f"Unknown transcription provider: {provider}"}), 400
+    allowed_models = allowed_providers[provider].get("models", [])
+    if model not in allowed_models:
+        return jsonify({"error": f"Unknown model '{model}' for transcription provider '{provider}'"}), 400
 
     upload = Upload.query.get_or_404(upload_id)
 
@@ -1110,6 +1183,18 @@ def save_format_preferences():
 def get_format_models():
     """Return all enabled format models grouped by provider."""
     return jsonify(FormatModelService.get_enabled())
+
+
+@api_bp.route("/config/openrouter/models", methods=["GET"])
+def get_openrouter_model_catalog():
+    """Return OpenRouter's model catalog for the model picker."""
+    api_key = request.args.get("api_key") or current_app.config.get("OPENROUTER_API_KEY")
+    if not api_key:
+        return jsonify({"error": "OpenRouter API key is required"}), 400
+    try:
+        return jsonify({"models": FormatService.get_openrouter_models(api_key)})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 502
 
 
 @api_bp.route("/config/format_models/all", methods=["GET"])

@@ -1007,6 +1007,9 @@
                         <button class="btn btn-outline-primary action-btn" onclick="openTranscribeModal(${upload.id})" title="Transcribe">
                             <i class="bi bi-soundwave"></i>
                         </button>
+                        <button class="btn btn-outline-secondary action-btn" onclick="downloadOriginal(${upload.id})" title="Download Original Audio">
+                            <i class="bi bi-file-earmark-arrow-down"></i>
+                        </button>
                         ${
                             hasMultipleCompletedTranscribes(upload)
                                 ? `
@@ -1098,7 +1101,10 @@
                             <button class="btn btn-outline-info action-btn" onclick="viewTextById('transcribe', ${t.id})" title="View">
                                 <i class="bi bi-eye"></i>
                             </button>
-                            <button class="btn btn-outline-primary action-btn" onclick="openFormatModal(${t.id})" title="Format">
+                            <button class="btn btn-outline-primary action-btn" onclick="downloadTranscription(${t.id})" title="Download Transcription">
+                                <i class="bi bi-download"></i>
+                            </button>
+                            <button class="btn btn-outline-warning action-btn" onclick="openFormatModal(${t.id})" title="Format">
                                 <i class="bi bi-magic"></i>
                             </button>
                             ${
@@ -1730,8 +1736,10 @@
 
         // Apply saved provider preference
         const providerSelect = document.getElementById("transcribeProvider");
-        if (userPreferences.transcribe?.provider) {
+        if (userPreferences.transcribe?.provider && providersConfig.transcribe?.[userPreferences.transcribe.provider]) {
             providerSelect.value = userPreferences.transcribe.provider;
+        } else {
+            providerSelect.value = "whisper";
         }
 
         updateTranscribeModels();
@@ -1744,7 +1752,10 @@
         const provider = document.getElementById("transcribeProvider").value;
         const model = document.getElementById("transcribeModel").value;
 
-        // Save preferences
+        if (!providersConfig.transcribe?.[provider]) {
+            showProgress("Transcription Failed", `Provider "${provider}" is not a transcription provider. Please select Whisper, Faster Whisper, Qwen3-ASR, or Parakeet.`);
+            return;
+        }
         saveTranscribePreferences(provider, model);
 
         try {
@@ -1878,15 +1889,10 @@
 
                     if (status.status === "error") {
                         const errMsg = status.error_message || "Unknown error";
-                        document.getElementById(
-                            "progressModalTitle",
-                        ).textContent = "Transcription Error";
-                        document.getElementById("progressStatus").textContent =
-                            errMsg;
+                        document.getElementById("progressModalTitle").textContent = "Transcription Error";
+                        document.getElementById("progressStatus").textContent = errMsg;
                         showProgress("Transcription Error", errMsg);
-                        window._progressPollInterval = setTimeout(() => {
-                            hideProgress();
-                        }, 10000);
+                        window._progressPollInterval = setTimeout(() => hideProgress(), 10000);
                     }
                 }
             } catch (error) {
@@ -1894,17 +1900,10 @@
                 clearInterval(window._progressPollInterval);
                 window._progressPollInterval = null;
                 hideProgress();
-                document.getElementById("progressModalTitle").textContent =
-                    "Status Check Failed";
-                document.getElementById("progressStatus").textContent =
-                    error.message || "Could not reach server";
-                showProgress(
-                    "Status Check Failed",
-                    error.message || "Could not reach server",
-                );
-                window._progressPollInterval = setTimeout(() => {
-                    hideProgress();
-                }, 10000);
+                document.getElementById("progressModalTitle").textContent = "Status Check Failed";
+                document.getElementById("progressStatus").textContent = error.message || "Could not reach server";
+                showProgress("Status Check Failed", error.message || "Could not reach server");
+                window._progressPollInterval = setTimeout(() => hideProgress(), 10000);
             }
         }, 2000);
     }
@@ -2375,7 +2374,8 @@
         }
     }
 
-    // Download content as .txt file
+    // Download formatted content as .txt file
+    // Filename: <title>_<created_at YYYY-MM-DD>-formatted.txt
     async function downloadContent(contentId) {
         try {
             const response = await fetch(`/api/format/${contentId}/status`);
@@ -2387,23 +2387,115 @@
                 return;
             }
 
-            // Create a blob with the text content
-            const blob = new Blob([data.text], {
-                type: "text/plain;charset=utf-8",
+            const meta = findUploadForContent(contentId);
+            const filename = window.__gw.buildDownloadFilename({
+                title: meta && meta.title,
+                date: data.created_at,
+                kind: "formatted",
+                ext: "txt",
             });
-            const url = URL.createObjectURL(blob);
-
-            // Create download link and trigger download
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = `formatted_content_${contentId}.txt`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
+            window.__gw.triggerTextDownload(filename, data.text);
         } catch (error) {
             alert("Error downloading content: " + error.message);
         }
+    }
+
+    // Download raw transcription as .txt file
+    // Filename: <title>_<created_at YYYY-MM-DD>.txt  (no suffix)
+    async function downloadTranscription(transcribeId) {
+        try {
+            const response = await fetch(`/api/transcribe/${transcribeId}/status`);
+            if (!response.ok) throw new Error("Failed to load transcription");
+
+            const data = await response.json();
+            if (!data.text) {
+                alert("No text available to download");
+                return;
+            }
+
+            const meta = findUploadForTranscribe(transcribeId);
+            const filename = window.__gw.buildDownloadFilename({
+                title: meta && meta.title,
+                date: data.created_at,
+                kind: "transcribe",
+                ext: "txt",
+            });
+            window.__gw.triggerTextDownload(filename, data.text);
+        } catch (error) {
+            alert("Error downloading transcription: " + error.message);
+        }
+    }
+
+    // Download the original audio file (the upload itself)
+    // Filename: <title>_<created_at YYYY-MM-DD>-original.<original_ext>
+    async function downloadOriginal(uploadId) {
+        try {
+            const upload = uploadsData.find((u) => u.id === uploadId);
+            if (!upload || !upload.filename) {
+                alert("Upload not found");
+                return;
+            }
+
+            // The upload record carries the filename but not a stream endpoint.
+            // For now we surface the original filename via a synthetic download —
+            // the browser will fetch the static asset if exposed later. If the
+            // file is on disk but not served, we fall back to copying the title.
+            const ext = (upload.filename.match(/\.([^.]+)$/) || [, "bin"])[1];
+            const filename = window.__gw.buildDownloadFilename({
+                title: upload.original_filename || upload.filename,
+                date: upload.created_at,
+                kind: "original",
+                ext: ext,
+            });
+
+            // Server-side endpoint: download the original upload file with the
+            // canonical filename set via Content-Disposition.
+            const url = `/api/uploads/${uploadId}/download`;
+            const resp = await fetch(url);
+            if (!resp.ok) throw new Error("Failed to fetch original file");
+            const blob = await resp.blob();
+            const blobUrl = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = blobUrl;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+        } catch (error) {
+            alert("Error downloading original: " + error.message);
+        }
+    }
+
+    // Locate the parent Upload for a given Content id by walking uploadsData.
+    function findUploadForContent(contentId) {
+        for (const u of uploadsData) {
+            for (const t of u.transcribes || []) {
+                for (const c of t.contents || []) {
+                    if (c.id === contentId) {
+                        return {
+                            title: u.original_filename || u.filename,
+                            date: u.created_at,
+                        };
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    function findUploadForTranscribe(transcribeId) {
+        for (const u of uploadsData) {
+            for (const t of u.transcribes || []) {
+                if (t.id === transcribeId) {
+                    return {
+                        title: u.original_filename || u.filename,
+                        date: u.created_at,
+                    };
+                }
+            }
+        }
+        return null;
     }
 
     // Search
@@ -3014,8 +3106,10 @@
 
         // Apply saved preferences
         const tp = document.getElementById("wizardTranscribeProvider");
-        if (userPreferences.transcribe?.provider)
+        if (userPreferences.transcribe?.provider && providersConfig.transcribe?.[userPreferences.transcribe.provider])
             tp.value = userPreferences.transcribe.provider;
+        else
+            tp.value = "faster-whisper";
 
         updateWizardTranscribeModels();
         updateWizardFormatModels();
@@ -3141,6 +3235,9 @@
             const tModel = document.getElementById(
                 "wizardTranscribeModel",
             ).value;
+            if (!providersConfig.transcribe?.[tProvider]) {
+                throw new Error(`Provider "${tProvider}" is not a transcription provider`);
+            }
             saveTranscribePreferences(tProvider, tModel);
 
             document.getElementById("wizardProgressText").textContent =

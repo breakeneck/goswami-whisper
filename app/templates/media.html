@@ -1011,6 +1011,17 @@
                 };
                 const title = `Media #${mediaId} - ${fieldNames[field] || field}`;
 
+                // Remember the media context so downloadModalContent() can build
+                // the canonical filename (title + occurrence_date).
+                setModalMediaContext(data);
+
+                // Build the original-audio download link (only when the file is on disk).
+                const origBtnHtml = data.file_exists
+                    ? `<a href="/api/goswami/media/${mediaId}/download" class="btn btn-sm btn-outline-secondary">
+                              <i class="bi bi-file-earmark-arrow-down me-1"></i>Download Original
+                           </a>`
+                    : "";
+
                 // Create/show modal
                 let modalEl = document.getElementById("viewMediaModal");
                 if (!modalEl) {
@@ -1029,6 +1040,7 @@
                                 <pre id="viewMediaModalContent" style="max-height:70vh; overflow-y:auto; white-space:pre-wrap; font-family:monospace; font-size:0.85rem;"></pre>
                             </div>
                             <div class="modal-footer">
+                                <div class="me-auto" id="viewMediaModalOriginal"></div>
                                 <button type="button" class="btn btn-sm btn-primary" onclick="downloadModalContent()">
                                     <i class="bi bi-download me-1"></i>Download
                                 </button>
@@ -1042,6 +1054,10 @@
                     title;
                 document.getElementById("viewMediaModalContent").textContent =
                     text;
+                const origSlot = document.getElementById(
+                    "viewMediaModalOriginal",
+                );
+                if (origSlot) origSlot.innerHTML = origBtnHtml;
                 const bsModal = new bootstrap.Modal(modalEl);
                 bsModal.show();
             })
@@ -1209,28 +1225,36 @@
         }
     }
 
-    // Download modal content as .txt file
+    // Download modal content as .txt file.
+    // Filename: <media.title>_<occurrence_date YYYY-MM-DD>[-formatted].txt
+    // kind = "transcribe" → <title>_<date>.txt
+    // kind = "formatted"  → <title>_<date>-formatted.txt  (already-formatted draft)
+    // kind = "text"       → <title>_<date>-formatted.txt  (final formatted content)
     function downloadModalContent() {
         const text = document.getElementById(
             "viewMediaModalContent",
         ).textContent;
-        const title = document.getElementById(
-            "viewMediaModalTitle",
-        ).textContent;
-        const filename =
-            title
-                .replace(/[^a-zA-Z0-9а-яА-ЯёЁ\s-]/g, "")
-                .trim()
-                .replace(/\s+/g, "_") + ".txt";
-        const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
+        const titleEl = document.getElementById("viewMediaModalTitle");
+        // Title format is "Media #<id> - <FieldName>"; the field name tells us the kind.
+        const titleText = titleEl ? titleEl.textContent : "";
+        const fieldName = (titleText.split(" - ")[1] || "").trim().toLowerCase();
+        const kind = fieldName === "transcription" ? "transcribe" : "formatted";
+
+        const media = currentModalMedia || {};
+        const filename = window.__gw.buildDownloadFilename({
+            title: media.title,
+            date: media.occurrence_date,
+            kind: kind,
+            ext: "txt",
+        });
+        window.__gw.triggerTextDownload(filename, text);
+    }
+
+    // Remember which media record is currently open in the view modal so
+    // downloadModalContent() can pull its title + occurrence_date.
+    let currentModalMedia = null;
+    function setModalMediaContext(media) {
+        currentModalMedia = media || null;
     }
 
     // Helpers

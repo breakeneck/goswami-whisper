@@ -446,6 +446,9 @@
                                                         <option value="zhipu">
                                                             Zhipu AI (智谱)
                                                         </option>
+                                                        <option value="openrouter">
+                                                            OpenRouter
+                                                        </option>
                                                     </select>
                                                 </div>
                                                 <div class="col-md-4">
@@ -464,6 +467,9 @@
                                                         placeholder="e.g. qwen2.5-72b-instruct"
                                                         required
                                                     />
+                                                    <select class="form-select form-select-sm mt-1" id="modelFormCatalog" style="display:none">
+                                                        <option value="">Load OpenRouter models...</option>
+                                                    </select>
                                                 </div>
                                             </div>
                                             <div class="row g-2 mt-1">
@@ -1012,26 +1018,37 @@
             }
 
             function toggleModelFormFields() {
-                const provider =
-                    document.getElementById("modelFormProvider").value;
-                const baseUrlGroup = document.getElementById(
-                    "modelFormBaseUrlGroup",
-                );
-                const apiKeyGroup = document.getElementById(
-                    "modelFormApiKeyGroup",
-                );
+                const provider = document.getElementById("modelFormProvider").value;
+                const catalog = document.getElementById("modelFormCatalog");
+                catalog.style.display = provider === "openrouter" ? "" : "none";
+                if (provider === "openrouter" && !catalog.dataset.loaded) loadOpenRouterModels();
+                const baseUrlGroup = document.getElementById("modelFormBaseUrlGroup");
+                const apiKeyGroup = document.getElementById("modelFormApiKeyGroup");
                 if (provider === "openai-compatible") {
-                    baseUrlGroup.style.display = "";
-                    apiKeyGroup.style.display = "none";
+                    baseUrlGroup.style.display = ""; apiKeyGroup.style.display = "none";
                 } else if (provider) {
-                    baseUrlGroup.style.display = "none";
-                    apiKeyGroup.style.display = "";
+                    baseUrlGroup.style.display = "none"; apiKeyGroup.style.display = "";
                 } else {
-                    baseUrlGroup.style.display = "none";
-                    apiKeyGroup.style.display = "none";
+                    baseUrlGroup.style.display = "none"; apiKeyGroup.style.display = "none";
                 }
             }
 
+            async function loadOpenRouterModels() {
+                const catalog = document.getElementById("modelFormCatalog");
+                const key = document.getElementById("modelFormApiKey").value.trim();
+                try {
+                    const response = await fetch("/api/config/openrouter/models" + (key ? "?api_key=" + encodeURIComponent(key) : ""));
+                    const result = await response.json();
+                    if (!response.ok) throw new Error(result.error || "Failed to load models");
+                    catalog.innerHTML = '<option value="">Search/select model...</option>' + result.models.map(m => `<option value="${escapeHtmlSetting(m.id)}" data-context="${m.context_length || ""}">${escapeHtmlSetting(m.name || m.id)} (${m.id})</option>`).join("");
+                    catalog.dataset.loaded = "1";
+                } catch (error) { catalog.innerHTML = `<option value="">${escapeHtmlSetting(error.message)}</option>`; }
+            }
+            document.getElementById("modelFormCatalog")?.addEventListener("change", function () {
+                if (!this.value) return;
+                document.getElementById("modelFormName").value = this.value;
+                document.getElementById("modelFormContextLength").value = this.selectedOptions[0].dataset.context || "";
+            });
             // Handle form submission
             document
                 .getElementById("modelForm")
@@ -1303,6 +1320,7 @@
                     await loadProviderAccounts();
                 });
         </script>
+        {% include "_download_helpers.html" %}
         {% block extra_js %}{% endblock %}
     </body>
 </html>

@@ -1,0 +1,95 @@
+{# Download filename helpers — used by index_new.html (manual transcription
+   page) and media.html (batch / Goswami DB page).
+
+   Convention (per user request, 2026-08):
+     <title>_<YYYY-MM-DD>.txt            — raw transcription (no suffix)
+     <title>_<YYYY-MM-DD>-formatted.txt  — formatted content
+     <title>_<YYYY-MM-DD>-original.<ext> — original audio file
+   - title: sanitized title from the DB (upload.original_filename / media.title)
+   - date: created_at (manual page) or occurrence_date (batch page), MySQL DATE
+   - extension preserved for original audio downloads
+
+   Both templates import this with `{% from "_download_helpers.html" import ... %}`.
+#}
+
+<script>
+(function () {
+    // Format a Date (or ISO string, or null) as MySQL DATE: "2026-08-09".
+    function _toMysqlDate(value) {
+        if (!value) return "";
+        let d;
+        if (value instanceof Date) {
+            d = value;
+        } else if (typeof value === "string") {
+            const isoMatch = value.match(/^(\d{4})-(\d{2})-(\d{2})/);
+            if (isoMatch) return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
+            d = new Date(value);
+        } else {
+            return "";
+        }
+        if (isNaN(d.getTime())) return "";
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        return `${y}-${m}-${day}`;
+    }
+
+    // Sanitize a string into a filesystem-safe filename stem (no extension).
+    // - Strips characters illegal on Windows/macOS/Linux: < > : " / \ | ? * and control chars
+    // - Keeps Unicode letters/digits/spaces/dashes/underscores/dots
+    // - Collapses whitespace runs to a single underscore
+    // - Trims leading/trailing dots, spaces, underscores
+    // - Caps length to 200 chars so the date + suffix + extension still fit
+    function sanitizeFilename(name) {
+        if (!name) return "untitled";
+        let stem = String(name).replace(/[<>:"/\\|?*\x00-\x1f]/g, " ");
+        stem = stem.replace(/\s+/g, "_");
+        stem = stem.replace(/^[._\s]+|[._\s]+$/g, "");
+        if (stem.length > 200) stem = stem.slice(0, 200);
+        return stem || "untitled";
+    }
+
+    /**
+     * Build the canonical download filename.
+     *
+     * @param {object} opts
+     * @param {string} [opts.title]       — base title (will be sanitized)
+     * @param {string|Date} [opts.date]    — date in any recognisable form
+     * @param {"transcribe"|"formatted"|"original"} opts.kind
+     * @param {string} [opts.ext]          — extension WITHOUT dot; defaults to "txt"
+     * @returns {string} e.g. "Лекция_о_бхакти_2026-08-09-formatted.txt"
+     */
+    function buildDownloadFilename(opts) {
+        const kind = (opts && opts.kind) || "transcribe";
+        const stem = sanitizeFilename(opts && opts.title);
+        const date = _toMysqlDate(opts && opts.date);
+        const ext = (opts && opts.ext) || "txt";
+        const datePart = date ? `_${date}` : "";
+        let suffix = "";
+        if (kind === "formatted") suffix = "-formatted";
+        else if (kind === "original") suffix = "-original";
+        return `${stem}${datePart}${suffix}.${ext}`;
+    }
+
+    // Trigger a browser download from in-memory text content.
+    function triggerTextDownload(filename, text) {
+        const blob = new Blob([text || ""], { type: "text/plain;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    // Expose as globals so other inline scripts on the page can use them.
+    window.__gw = {
+        toMysqlDate: _toMysqlDate,
+        sanitizeFilename,
+        buildDownloadFilename,
+        triggerTextDownload,
+    };
+})();
+</script>

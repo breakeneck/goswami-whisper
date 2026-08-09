@@ -104,6 +104,18 @@ class FormatService:
         return genai.Client()
 
     @staticmethod
+    def get_openrouter_client(api_key: str = None) -> OpenAI:
+        """Get an OpenRouter OpenAI-compatible client."""
+        return OpenAI(base_url="https://openrouter.ai/api/v1", api_key=api_key or current_app.config.get("OPENROUTER_API_KEY"))
+
+    @staticmethod
+    def get_openrouter_models(api_key: str) -> list:
+        """Return OpenRouter models with advertised context lengths."""
+        response = requests.get("https://openrouter.ai/api/v1/models", headers={"Authorization": f"Bearer {api_key}"}, timeout=20)
+        response.raise_for_status()
+        return response.json().get("data", [])
+
+    @staticmethod
     def get_lmstudio_client() -> OpenAI:
         """Get LM Studio client (OpenAI-compatible) with extended timeout.
 
@@ -219,6 +231,8 @@ class FormatService:
                 context_length = FormatService._get_xai_context_length(model)
             elif provider == "zhipu":
                 context_length = FormatService._get_zhipu_context_length(model)
+            elif provider == "openrouter":
+                context_length = FormatService._get_openrouter_context_length(model)
             elif provider == "lmstudio":
                 context_length = FormatService._get_lmstudio_context_length(model)
             elif provider == "ollama":
@@ -396,6 +410,16 @@ class FormatService:
         if "glm-4" in model_lower:
             return 128000
         return 128000  # Default for GLM models
+
+    @staticmethod
+    def _get_openrouter_context_length(model: str) -> int:
+        """Fetch a model context length from OpenRouter."""
+        api_key = current_app.config.get("OPENROUTER_API_KEY")
+        if api_key:
+            for info in FormatService.get_openrouter_models(api_key):
+                if info.get("id") == model:
+                    return info.get("context_length") or 128000
+        return 128000
 
     @staticmethod
     def _get_lmstudio_context_length(model: str) -> int:
@@ -606,6 +630,16 @@ class FormatService:
             return FormatService._format_with_openai_compatible(
                 base_url,
                 api_key,
+                model_name,
+                alias,
+                raw_text,
+                stream_callback,
+                context_length,
+            )
+        elif provider == "openrouter":
+            return FormatService._format_with_openai_compatible(
+                "https://openrouter.ai/api/v1",
+                model_config.get("api_key"),
                 model_name,
                 alias,
                 raw_text,
