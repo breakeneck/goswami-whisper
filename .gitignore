@@ -54,3 +54,7 @@ mysql_data/
 screenshots/
 
 preferences.ini
+# Claude review pass pilot (lecture texts, large, not for git)
+claude_pass/
+claude_review_task/work/
+claude_review_task/changes/
